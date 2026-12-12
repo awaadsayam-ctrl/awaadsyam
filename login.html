@@ -10,6 +10,7 @@
 <body>
 <div class="auth">
   <div class="side">
+    <canvas id="pc"></canvas>
     <div>
       <a href="index.html"><img src="assets/img/emblem.png" alt="عواد صيام"></a>
       <h1>أهلًا بيك في منصتك</h1>
@@ -53,6 +54,8 @@
   import { db, DEMO, isTeacherEmail } from "./assets/js/db.js";
   import { GRADES } from "./assets/js/config.js";
   import { $, $$, toast } from "./assets/js/ui.js";
+  import { particles } from "./assets/js/fx.js";
+  particles(document.getElementById("pc"));
 
   let role = "student", completing = false;
   $("#gradeSel").innerHTML = GRADES.map((g) => `<option>${g}</option>`).join("");

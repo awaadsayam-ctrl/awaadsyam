@@ -20,6 +20,7 @@
 <script type="module">
   import { db } from "./assets/js/db.js";
   import { $, $$, esc, toast, header, guard, planLevel, planName, hardenPage } from "./assets/js/ui.js";
+  import { ring, confetti } from "./assets/js/fx.js";
 
   const { user, profile } = await guard("student");
   header(user, "student", []);
@@ -67,7 +68,8 @@
     });
     $("#qs [type=submit]").remove();
     const pct = Q.length ? Math.round(score / Q.length * 100) : 0;
-    $("#result").innerHTML = `<div class="card" style="text-align:center;margin-top:1rem"><h2>نتيجتك: <span class="gold">${score} / ${Q.length}</span> (${pct}%)</h2>
+    if (pct >= 70) confetti();
+    $("#result").innerHTML = `<div class="card" style="text-align:center;margin-top:1rem">${ring(pct, { size: 140 })}<h2 style="margin-top:.6rem">نتيجتك: <span class="gold">${score} / ${Q.length}</span> • <span class="gold">+${score * 5}</span> نقطة</h2>
       <p class="muted">${pct >= 85 ? "ممتاز! استمر 🌟" : pct >= 50 ? "كويس، راجع الأسئلة الغلط وحاول تاني 💪" : "محتاج تراجع الدرس تاني وبعدين حاول 📚"}</p>
       <a class="btn" href="student.html#exams">رجوع للاختبارات</a></div>`;
     $("#result").scrollIntoView({ behavior: "smooth" });

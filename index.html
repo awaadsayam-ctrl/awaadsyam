@@ -5,108 +5,233 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>عواد صيام | منصة تعليم اللغة الإنجليزية</title>
 <meta name="description" content="منصة مستر عواد صيام لتعليم اللغة الإنجليزية: فيديوهات شرح محمية، بث مباشر، اختبارات ذكية، ومتابعة لولي الأمر.">
+<meta name="theme-color" content="#0b1430">
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/img/badge-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
 <link rel="stylesheet" href="assets/css/style.css">
 </head>
-<body>
-<header class="site-head">
+<body class="landing">
+<div class="scroll-progress" id="sp"></div>
+
+<header class="site-head" id="head">
   <div class="wrap">
     <a href="#" class="brand"><img src="assets/img/nameplate.png" alt="عواد صيام - Awaad Syam"></a>
-    <nav><a href="#features">المميزات</a><a href="#parents">أولياء الأمور</a><a href="#plans">الباقات</a></nav>
-    <a href="login.html" class="btn sm">دخول المنصة</a>
+    <nav><a href="#features">المميزات</a><a href="#journey">رحلة الطالب</a><a href="#try">جرّب بنفسك</a><a href="#parents">أولياء الأمور</a><a href="#plans">الباقات</a></nav>
+    <a href="login.html" class="btn sm shine">دخول المنصة <i class="fa-solid fa-arrow-left"></i></a>
   </div>
 </header>
 
-<section class="hero">
-  <div class="wrap">
-    <div>
-      <p class="tag">Speak it. Own it.</p>
-      <h1>تعلّم الإنجليزي مع <span class="gold">مستر عواد صيام</span></h1>
-      <p>منصة متكاملة فيها شرح المنهج بالفيديو، حصص لايف مع المستر، اختبارات بتصحيح فوري، ومذكرات لكل وحدة… وولي الأمر يتابع كل خطوة.</p>
-      <div class="ctas">
-        <a href="login.html#register" class="btn">ابدأ الآن</a>
-        <a href="#plans" class="btn ghost">شوف الباقات</a>
+<!-- ============ HERO ============ -->
+<section class="hero2">
+  <canvas id="particles"></canvas>
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <span class="chip" data-reveal><span class="dot"></span> التسجيل متاح الآن</span>
+      <h1 data-reveal data-delay="100">تعلّم الإنجليزي<br>مع <span class="grad-text">مستر عواد صيام</span></h1>
+      <p class="type-line" data-reveal data-delay="200"><span class="ltr-inline" id="typed">Speak it.</span><span class="caret"></span></p>
+      <p class="lead" data-reveal data-delay="300">شرح المنهج بالفيديو، وحصص لايف، واختبارات بتتصحح فورًا، ومذكرات لكل وحدة، وولي الأمر بيتابع كل خطوة… كل ده في منصة واحدة.</p>
+      <div class="ctas" data-reveal data-delay="400">
+        <a href="login.html#register" class="btn xl shine" data-magnet><i class="fa-solid fa-rocket"></i> ابدأ رحلتك الآن</a>
+        <a href="#try" class="btn xl glass"><i class="fa-solid fa-circle-play"></i> جرّب سؤال</a>
       </div>
-      <div class="badges">
-        <div><b>24/7</b><span>تعلّم في أي وقت</span></div>
-        <div><b>3</b><span>باقات تناسب الجميع</span></div>
-        <div><b><i class="fa-solid fa-shield-halved"></i></b><span>محتوى محمي</span></div>
+      <div class="hero-stats" data-reveal data-delay="500">
+        <div><b data-count="24" data-suffix="/7">0</b><span>تعلّم في أي وقت</span></div>
+        <div><b data-count="100" data-suffix="%">0</b><span>محتوى محمي</span></div>
+        <div><b data-count="3">0</b><span>باقات مرنة</span></div>
       </div>
     </div>
-    <div class="photo"><img src="assets/img/emblem.png" alt="مستر عواد صيام"></div>
+    <div class="hero-visual" data-reveal data-delay="200">
+      <div class="orbit o1"><span><i class="fa-solid fa-play"></i></span><span><i class="fa-solid fa-microphone"></i></span><span><i class="fa-solid fa-book-open"></i></span></div>
+      <div class="orbit o2"><span><i class="fa-solid fa-trophy"></i></span><span><i class="fa-solid fa-tower-broadcast"></i></span><span class="txt">ABC</span><span><i class="fa-solid fa-pen-nib"></i></span></div>
+      <img src="assets/img/emblem.png" alt="مستر عواد صيام" class="emblem">
+      <div class="float-card fc1"><i class="fa-solid fa-circle-check"></i><div><b>تم إنهاء الدرس</b><small>Present Perfect</small></div></div>
+      <div class="float-card fc2"><i class="fa-solid fa-star"></i><div><b>+50 نقطة</b><small>درجة كاملة في الاختبار</small></div></div>
+      <div class="float-card fc3"><span class="live-dot"></span><div><b>LIVE الآن</b><small>حصة المراجعة</small></div></div>
+    </div>
   </div>
+  <a href="#features" class="scroll-hint" aria-label="انزل"><span></span></a>
 </section>
 
+<div class="marquee" aria-hidden="true"><div class="track">
+  <span>Grammar</span><i>✦</i><span>Vocabulary</span><i>✦</i><span>Reading</span><i>✦</i><span>Writing</span><i>✦</i><span>Listening</span><i>✦</i><span>Speaking</span><i>✦</i><span>Exams</span><i>✦</i><span>Live Classes</span><i>✦</i>
+  <span>Grammar</span><i>✦</i><span>Vocabulary</span><i>✦</i><span>Reading</span><i>✦</i><span>Writing</span><i>✦</i><span>Listening</span><i>✦</i><span>Speaking</span><i>✦</i><span>Exams</span><i>✦</i><span>Live Classes</span><i>✦</i>
+</div></div>
+
+<!-- ============ FEATURES ============ -->
 <section class="block" id="features">
   <div class="wrap">
-    <div class="head-c"><h2>كل اللي الطالب محتاجه في مكان واحد</h2><p>مصمّمة عشان الطالب يذاكر بانتظام ويشوف تقدّمه بنفسه</p></div>
-    <div class="grid">
-      <div class="feature"><div class="ic"><i class="fa-solid fa-circle-play"></i></div><h3>فيديوهات شرح محمية</h3><p>شرح المنهج كامل مرتّب بالوحدات، وعليه علامة مائية باسم الطالب ضد التسريب.</p></div>
-      <div class="feature"><div class="ic"><i class="fa-solid fa-tower-broadcast"></i></div><h3>حصص بث مباشر</h3><p>لايف مع المستر للمراجعة والأسئلة، مع تسجيل الحصص للرجوع لها.</p></div>
-      <div class="feature"><div class="ic"><i class="fa-solid fa-clipboard-check"></i></div><h3>اختبارات بتصحيح فوري</h3><p>نتيجة فورية وشرح لكل إجابة غلط، عشان الطالب يعرف نقاط ضعفه.</p></div>
-      <div class="feature"><div class="ic"><i class="fa-solid fa-book-open"></i></div><h3>مذكرات وملخصات</h3><p>ملخصات وقوائم كلمات لكل وحدة، تُعرض داخل المنصة بأمان.</p></div>
-      <div class="feature"><div class="ic"><i class="fa-solid fa-chart-line"></i></div><h3>لوحة متابعة للطالب</h3><p>نسبة الإنجاز، الدروس المكتملة، ومتوسط الدرجات في شاشة واحدة.</p></div>
-      <div class="feature"><div class="ic"><i class="fa-solid fa-user-group"></i></div><h3>حساب لولي الأمر</h3><p>متابعة لحظية للمشاهدة والدرجات بدون ما يسأل ابنه.</p></div>
+    <div class="head-c" data-reveal><span class="eyebrow">ليه المنصة دي؟</span><h2>كل اللي الطالب محتاجه <span class="grad-text">في مكان واحد</span></h2><p>مصمّمة عشان الطالب يذاكر بانتظام، ويستمتع، ويشوف تقدّمه بعينه</p></div>
+    <div class="bento">
+      <div class="tile big" data-tilt data-reveal>
+        <div class="ic"><i class="fa-solid fa-circle-play"></i></div>
+        <h3>فيديوهات شرح محمية</h3><p>شرح المنهج كامل ومترتب بالوحدات، وعليه علامة مائية متحركة باسم الطالب ورقمه عشان محدش يسرّبه.</p>
+        <div class="mini-player"><div class="screen"><i class="fa-solid fa-play"></i><span class="wm-demo">أحمد • 05xxxxxxx</span></div><div class="bar"><i style="width:62%"></i></div></div>
+      </div>
+      <div class="tile" data-tilt data-reveal data-delay="80"><div class="ic red"><i class="fa-solid fa-tower-broadcast"></i></div><h3>حصص لايف</h3><p>مراجعات وأسئلة مباشرة مع المستر، والحصة بتتسجل لو فاتتك.</p></div>
+      <div class="tile" data-tilt data-reveal data-delay="160"><div class="ic green"><i class="fa-solid fa-bolt"></i></div><h3>تصحيح فوري</h3><p>النتيجة بتظهر في ثانية، ومعاها شرح لكل إجابة غلط.</p></div>
+      <div class="tile" data-tilt data-reveal data-delay="80"><div class="ic blue"><i class="fa-solid fa-book-open"></i></div><h3>مذكرات وملخصات</h3><p>ملخص وقائمة كلمات لكل وحدة، وتفتح جوه المنصة بأمان.</p></div>
+      <div class="tile wide" data-tilt data-reveal data-delay="160">
+        <div class="ic"><i class="fa-solid fa-gamepad"></i></div>
+        <h3>تعلّم كأنك بتلعب</h3><p>نقاط ومستويات ومسار بيتفتح خطوة بخطوة. كل درس بتخلّصه بيرفع مستواك.</p>
+        <div class="levels"><span class="on">1</span><span class="on">2</span><span class="on">3</span><span class="cur">4</span><span>5</span><span>6</span></div>
+      </div>
     </div>
   </div>
 </section>
 
+<!-- ============ JOURNEY ============ -->
+<section class="block dark" id="journey">
+  <div class="wrap">
+    <div class="head-c" data-reveal><span class="eyebrow">خطوة بخطوة</span><h2>رحلة الطالب في <span class="grad-text">4 خطوات</span></h2></div>
+    <div class="journey">
+      <div class="step" data-reveal><div class="n">1</div><i class="fa-solid fa-user-plus"></i><h4>سجّل حسابك</h4><p>في أقل من دقيقة</p></div>
+      <div class="step" data-reveal data-delay="120"><div class="n">2</div><i class="fa-solid fa-crown"></i><h4>فعّل باقتك</h4><p>من خلال المستر</p></div>
+      <div class="step" data-reveal data-delay="240"><div class="n">3</div><i class="fa-solid fa-headphones"></i><h4>ذاكر وحل</h4><p>دروس واختبارات ولايف</p></div>
+      <div class="step" data-reveal data-delay="360"><div class="n">4</div><i class="fa-solid fa-medal"></i><h4>اتفوّق</h4><p>وشوف تقدّمك بنفسك</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ TRY IT ============ -->
+<section class="block" id="try">
+  <div class="wrap split">
+    <div data-reveal>
+      <span class="eyebrow">جرّب بنفسك</span>
+      <h2>تحدّي <span class="grad-text">30 ثانية</span></h2>
+      <p class="muted">جاوب على 3 أسئلة زي اختبارات المنصة، وشوف إجابتك صح ولا غلط في نفس اللحظة.</p>
+      <ul class="checks"><li>تصحيح فوري</li><li>شرح لكل سؤال</li><li>نقاط على كل إجابة صح</li></ul>
+    </div>
+    <div class="quiz-card" id="quiz" data-reveal data-delay="150"></div>
+  </div>
+</section>
+
+<!-- ============ PARENTS ============ -->
 <section class="block alt" id="parents">
   <div class="wrap split">
-    <div>
-      <h2>ولي الأمر شريك في النجاح</h2>
-      <p class="muted">من حسابه يقدر يشوف إيه اللي ابنه ذاكره، ودرجاته في الاختبارات، واشتراكه ساري لحد إمتى.</p>
-      <div class="steps">
-        <div><span>يعمل ولي الأمر حسابه ويحصل على <b>كود ولي الأمر</b>.</span></div>
-        <div><span>الطالب يكتب الكود في حسابه مرة واحدة فقط.</span></div>
-        <div><span>تظهر كل بيانات الطالب في لوحة ولي الأمر فورًا.</span></div>
-      </div>
+    <div class="phone" data-reveal>
+      <div class="notch"></div>
+      <div class="ph-head"><i class="fa-solid fa-user-graduate"></i> متابعة: أحمد <small>(مثال)</small></div>
+      <div class="ph-ring" id="phRing"></div>
+      <div class="ph-stats"><div><b data-count="8">0</b><small>دروس</small></div><div><b data-count="87" data-suffix="%">0</b><small>المتوسط</small></div><div><b data-count="3">0</b><small>لايف</small></div></div>
+      <div class="ph-alert"><i class="fa-solid fa-bell"></i> أحمد خلّص اختبار الوحدة الأولى: 9/10</div>
+      <div class="ph-bars"><span style="--h:40%"></span><span style="--h:65%"></span><span style="--h:50%"></span><span style="--h:85%"></span><span style="--h:70%"></span><span style="--h:95%"></span><span style="--h:80%"></span></div>
     </div>
-    <div class="mock">
-      <h3>متابعة الطالب: أحمد <small class="muted">(مثال)</small></h3>
-      <div class="stats" style="margin:0">
-        <div class="stat"><b>8/10</b><span>دروس مكتملة</span></div>
-        <div class="stat"><b>87%</b><span>متوسط الدرجات</span></div>
+    <div data-reveal data-delay="150">
+      <span class="eyebrow">لأولياء الأمور</span>
+      <h2>ابنك تحت عينك <span class="grad-text">لحظة بلحظة</span></h2>
+      <p class="muted">حساب مخصوص لولي الأمر يشوف منه إيه اللي ابنه ذاكره، ودرجاته، واشتراكه ساري لحد إمتى، ويوصله تنبيه لو ابنه غاب.</p>
+      <div class="steps">
+        <div><span>ولي الأمر يعمل حسابه وياخد <b>كود ولي الأمر</b>.</span></div>
+        <div><span>الطالب يكتب الكود في حسابه مرة واحدة.</span></div>
+        <div><span>كل بيانات الطالب تظهر في لوحة ولي الأمر على طول.</span></div>
       </div>
-      <p class="muted" style="margin:.8rem 0 .3rem">نسبة الإنجاز</p>
-      <div class="bar"><i style="width:80%"></i></div>
     </div>
   </div>
 </section>
 
+<!-- ============ PLANS ============ -->
 <section class="block" id="plans">
   <div class="wrap">
-    <div class="head-c"><h2>باقات الاشتراك الشهري</h2><p>اختار الباقة المناسبة، وتقدر ترقّيها في أي وقت</p></div>
+    <div class="head-c" data-reveal><span class="eyebrow">الباقات</span><h2>اختار باقتك و<span class="grad-text">ابدأ النهارده</span></h2><p>وتقدر ترقّي باقتك في أي وقت</p></div>
     <div class="plans" id="plansBox"></div>
   </div>
 </section>
 
-<section class="cta-band">
-  <div class="wrap">
-    <h2>جاهز تبدأ رحلتك مع الإنجليزي؟</h2>
-    <p class="muted" style="color:#cfd6ea">سجّل حسابك دلوقتي، وفعّل باقتك من خلال المستر.</p>
-    <a href="login.html#register" class="btn">إنشاء حساب</a>
+<!-- ============ FAQ ============ -->
+<section class="block alt">
+  <div class="wrap" style="max-width:820px">
+    <div class="head-c" data-reveal><span class="eyebrow">أسئلة شائعة</span><h2>عندك سؤال؟</h2></div>
+    <div class="faq" data-reveal>
+      <details><summary>إزاي أشترك في المنصة؟</summary><p>اعمل حسابك من «إنشاء حساب»، وبعدين تواصل مع المستر عشان يفعّل الباقة اللي تناسبك، وساعتها الدروس هتتفتح لك.</p></details>
+      <details><summary>أقدر أفتح المنصة من الموبايل؟</summary><p>أيوه، المنصة شغالة على الموبايل والتابلت والكمبيوتر من غير ما تنزّل أي تطبيق.</p></details>
+      <details><summary>ولي الأمر هيتابع إزاي؟</summary><p>ولي الأمر يعمل حساب لنفسه وياخد «كود ولي الأمر»، والطالب يكتب الكود ده في حسابه، فتظهر كل بياناته لولي الأمر على طول.</p></details>
+      <details><summary>لو فاتتني حصة لايف أعمل إيه؟</summary><p>الحصة بتتسجل وتنزل على المنصة، وتقدر تتفرج عليها في أي وقت حسب باقتك.</p></details>
+    </div>
   </div>
 </section>
 
-<footer class="site">© <span id="yr"></span> عواد صيام - Awaad Syam • جميع الحقوق محفوظة</footer>
+<section class="cta-band2">
+  <canvas id="particles2"></canvas>
+  <div class="wrap" data-reveal>
+    <h2>جاهز تتكلم إنجليزي <span class="grad-text">بثقة</span>؟</h2>
+    <p>انضم لطلاب مستر عواد صيام وابدأ رحلتك النهارده.</p>
+    <a href="login.html#register" class="btn xl shine" data-magnet><i class="fa-solid fa-rocket"></i> أنشئ حسابك مجانًا</a>
+  </div>
+</section>
+
+<footer class="site">
+  <div class="wrap foot-grid">
+    <img src="assets/img/nameplate.png" alt="عواد صيام" style="height:56px">
+    <div>© <span id="yr"></span> عواد صيام - Awaad Syam • جميع الحقوق محفوظة</div>
+    <a href="login.html" class="muted">دخول المنصة</a>
+  </div>
+</footer>
 
 <script type="module">
   import { PLANS, CURRENCY, WHATSAPP } from "./assets/js/config.js";
+  import { reveal, counters, tilt, typewriter, particles, confetti, ring, magnetic } from "./assets/js/fx.js";
+  const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  document.getElementById("yr").textContent = new Date().getFullYear();
-  document.getElementById("plansBox").innerHTML = Object.values(PLANS).map((p) => {
+  $("#yr").textContent = new Date().getFullYear();
+
+  // الباقات
+  const icons = { 1: "fa-seedling", 2: "fa-crown", 3: "fa-gem" };
+  $("#plansBox").innerHTML = Object.entries(PLANS).map(([k, p], i) => {
     const link = WHATSAPP ? `https://wa.me/${WHATSAPP}?text=${encodeURIComponent("أريد الاشتراك في باقة " + p.name)}` : "login.html#register";
-    return `<div class="plan ${p.popular ? "popular" : ""}">
-      ${p.popular ? '<span class="badge">الأكثر طلبًا</span>' : ""}
+    return `<div class="plan ${p.popular ? "popular" : ""}" data-tilt data-reveal data-delay="${i * 120}">
+      ${p.popular ? '<span class="badge"><i class="fa-solid fa-fire"></i> الأكثر طلبًا</span>' : ""}
+      <div class="plan-ic"><i class="fa-solid ${icons[k] || "fa-star"}"></i></div>
       <h3>${esc(p.name)}</h3>
       <div class="price">${p.price ? esc(p.price) + ` <small>${esc(CURRENCY)} / شهريًا</small>` : '<small>السعر يُحدد قريبًا</small>'}</div>
       <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-      <a class="btn ${p.popular ? "" : "navy"} block" href="${link}" ${WHATSAPP ? 'target="_blank" rel="noopener"' : ""}>اشترك الآن</a>
+      <a class="btn ${p.popular ? "shine" : "navy"} block" href="${link}" ${WHATSAPP ? 'target="_blank" rel="noopener"' : ""}>اشترك الآن</a>
     </div>`;
   }).join("");
+
+  // تحدّي الأسئلة
+  const Q = [
+    { q: "She ___ to school every day.", o: ["go", "goes", "going"], a: 1, e: "مع he / she / it بنزوّد s على الفعل في المضارع البسيط." },
+    { q: "Look! The baby ___ .", o: ["sleeps", "slept", "is sleeping"], a: 2, e: "كلمة Look معناها إن الحدث بيحصل دلوقتي، فبنستخدم المضارع المستمر." },
+    { q: "I have ___ my homework.", o: ["finished", "finish", "finishing"], a: 0, e: "بعد have في المضارع التام بييجي التصريف التالت من الفعل (V3)." },
+  ];
+  let qi = 0, pts = 0, locked = false;
+  const quiz = $("#quiz");
+  const renderQ = () => {
+    if (qi >= Q.length) {
+      quiz.innerHTML = `<div class="quiz-done"><div class="big-ic"><i class="fa-solid fa-trophy"></i></div><h3>جمعت <span class="grad-text">${pts}</span> نقطة!</h3>
+        <p class="muted">${pts === 30 ? "ممتاز! إنت جاهز للمنصة 🔥" : "حلو! المنصة هتساعدك توصل للدرجة الكاملة 💪"}</p>
+        <div class="ctas" style="justify-content:center"><a href="login.html#register" class="btn shine">سجّل دلوقتي</a><button class="btn light" id="again">العب تاني</button></div></div>`;
+      if (pts >= 20) confetti();
+      $("#again").onclick = () => { qi = 0; pts = 0; renderQ(); }; return;
+    }
+    const x = Q[qi]; locked = false;
+    quiz.innerHTML = `<div class="quiz-top"><span>سؤال ${qi + 1} / ${Q.length}</span><span class="pts"><i class="fa-solid fa-star"></i> ${pts}</span></div>
+      <div class="quiz-bar"><i style="width:${(qi / Q.length) * 100}%"></i></div>
+      <h3 class="ltr">${esc(x.q)}</h3><div class="quiz-opts">${x.o.map((o, j) => `<button data-j="${j}" class="ltr">${esc(o)}</button>`).join("")}</div><div class="quiz-exp"></div>`;
+    quiz.querySelectorAll("[data-j]").forEach((b) => (b.onclick = () => {
+      if (locked) return; locked = true; const ok = +b.dataset.j === x.a;
+      b.classList.add(ok ? "right" : "wrong"); quiz.querySelector(`[data-j="${x.a}"]`).classList.add("right");
+      if (ok) pts += 10; else quiz.classList.add("shake");
+      setTimeout(() => quiz.classList.remove("shake"), 500);
+      quiz.querySelector(".quiz-exp").innerHTML = `<p>${ok ? "✅ برافو!" : "❌ قربت!"} ${esc(x.e)}</p><button class="btn sm" id="nx">${qi === Q.length - 1 ? "النتيجة" : "التالي"} <i class="fa-solid fa-arrow-left"></i></button>`;
+      quiz.querySelector(".pts").innerHTML = `<i class="fa-solid fa-star"></i> ${pts}`;
+      $("#nx").onclick = () => { qi++; renderQ(); };
+    }));
+  };
+  renderQ();
+
+  $("#phRing").innerHTML = ring(80, { size: 130, label: "إنجاز" });
+  particles($("#particles")); particles($("#particles2"), { letters: false });
+  typewriter($("#typed"), ["Speak it.", "Write it.", "Read it.", "Own it."]);
+  reveal(); counters(); tilt(); magnetic();
+
+  // ظل الهيدر وشريط التقدم
+  addEventListener("scroll", () => {
+    const h = document.documentElement; $("#sp").style.width = (h.scrollTop / (h.scrollHeight - h.clientHeight)) * 100 + "%";
+    $("#head").classList.toggle("scrolled", h.scrollTop > 30);
+  }, { passive: true });
 </script>
 </body>
 </html>

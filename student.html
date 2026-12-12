@@ -11,7 +11,7 @@
 <body>
 <main class="app wrap">
   <section data-panel="home">
-    <h1 id="hello"></h1>
+    <div class="welcome" id="welcome"></div>
     <div id="subBox"></div>
     <div class="stats" id="stats"></div>
     <div class="section-title"><h2>درسك التالي</h2></div><div id="nextLesson"></div>
@@ -40,6 +40,7 @@
   import { db } from "./assets/js/db.js";
   import { PLANS, WHATSAPP } from "./assets/js/config.js";
   import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
+  import { ring, confetti } from "./assets/js/fx.js";
 
   const { user, profile } = await guard("student");
   header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["حسابي", "account"]]);
@@ -56,7 +57,16 @@
   const can = (x) => level >= Number(x.minPlan || 1);
 
   // ---------------- الرئيسية
-  $("#hello").innerHTML = `أهلًا يا ${esc(profile.name.split(" ")[0])} 👋`;
+  const xpNow = () => done.size * 20 + results.reduce((a, r) => a + r.score * 5, 0);
+  function renderWelcome() {
+    const xp = xpNow(), lv = Math.floor(xp / 100) + 1, inLv = xp % 100, pctNow = lessons.length ? Math.round(done.size / lessons.length * 100) : 0;
+    const hr = new Date().getHours(), greet = hr < 12 ? "صباح الخير" : "مساء الخير";
+    $("#welcome").innerHTML = `${ring(pctNow, { size: 120, label: "إنجازك" })}
+      <div><h1>${greet} يا ${esc(profile.name.split(" ")[0])} 👋</h1><p>كمّل رحلتك، كل درس بيقرّبك من الهدف.</p>
+      <div class="xp"><div class="bar"><i style="width:${inLv}%"></i></div><small>${inLv} / 100 نقطة للمستوى ${lv + 1} • مجموع نقاطك ${xp}</small></div></div>
+      <div class="level-badge"><div class="lv">${lv}</div><small>المستوى</small></div>`;
+  }
+  renderWelcome();
   const subscribeLink = WHATSAPP ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("أريد تفعيل اشتراكي - " + profile.name + " - " + user.email)}">تواصل للاشتراك</a>` : "";
   $("#subBox").innerHTML = level
     ? `<div class="card" style="margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem"><div>باقتك: <b class="gold">${planName(level)}</b> • متبقي <b>${daysLeft(sub)}</b> يوم <span class="muted">(حتى ${fmtDate(sub.expiresAt)})</span></div>${daysLeft(sub) <= 5 ? subscribeLink : ""}</div>`
@@ -99,7 +109,7 @@
       ev.target.disabled = true;
       try {
         await db.set("progress", { studentId: user.id, parentId: profile.parentId || "", lessonId: l.id, watchedAt: new Date().toISOString() }, `${user.id}_${l.id}`);
-        done.add(l.id); ev.target.textContent = "✓ تم إنهاء الدرس"; renderLessons(); toast("أحسنت! تم تسجيل الدرس");
+        done.add(l.id); ev.target.textContent = "✓ تم إنهاء الدرس"; renderLessons(); renderWelcome(); confetti(); toast("أحسنت! +20 نقطة 🎉");
       } catch (err) { ev.target.disabled = false; toast(err.message, "err"); }
     };
   });
