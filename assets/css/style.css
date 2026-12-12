@@ -428,3 +428,4 @@ th { background: linear-gradient(90deg, #14214d, #0b1430); }
   .landing .site-head { background: rgba(8,14,34,.82); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } [data-reveal] { opacity: 1; transform: none; } }
+html:has(body.landing), body.landing { overflow-x: hidden; }
