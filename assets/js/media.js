@@ -69,9 +69,11 @@ export async function mountPlayer(root, item, k = "video") {
   const v = root.querySelector("video"), load = root.querySelector(".vload");
   const srcs = await videoSources(item, k);
   if (!srcs.length) { load.innerHTML = "<p>الفيديو غير متاح على هذا الجهاز</p>"; return; }
+  // لو اللوجو مطبوع على الفيديو من Cloudinary، نخفي اللوجو الظاهري عشان ما يتكررش
+  const burned = CLOUD && CLOUDINARY.logoId && srcs.length > 1, logoEl = root.querySelector(".vlogo");
   let i = 0; v.src = srcs[0];
-  v.onerror = () => { if (++i < srcs.length) v.src = srcs[i]; else load.innerHTML = "<p>الفيديو بيتجهّز… جرّب كمان دقيقة</p>"; };
-  v.onloadeddata = () => load.remove();
+  v.onerror = () => { if (++i < srcs.length) { v.src = srcs[i]; } else load.innerHTML = "<p>الفيديو بيتجهّز… جرّب كمان دقيقة</p>"; };
+  v.onloadeddata = () => { load.remove(); if (burned && i === 0 && logoEl) logoEl.hidden = true; };
 }
 
 // ---------------------------------------------------------------- استوديو التسجيل

@@ -34,4 +34,4 @@ export const GRADES = ["الأول المتوسط", "الثاني المتوسط
 // 6) Cloudinary لتخزين الفيديوهات وعرضها من داخل المنصة (خطة مجانية بدون كارت)
 //    cloudName و uploadPreset من لوحة Cloudinary. طالما فارغين، الفيديوهات تتحفظ على هذا الجهاز فقط (تجريبي).
 //    logoId: معرّف صورة اللوجو المرفوعة على Cloudinary، وتُطبع على كل فيديو.
-export const CLOUDINARY = { cloudName: "", uploadPreset: "", folder: "awaadsyam/lessons", logoId: "" };
+export const CLOUDINARY = { cloudName: "jynyhrjg", uploadPreset: "awaadsyam_upload", folder: "awaadsyam/lessons", logoId: "logo-awaadsyam" };
