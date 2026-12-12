@@ -1,5 +1,5 @@
 // طبقة البيانات: Firebase عند وجود الإعدادات، ووضع تجريبي (localStorage) عند غيابها
-import { firebaseConfig, TEACHER_EMAILS } from "./config.js";
+import { firebaseConfig, TEACHER_EMAILS, RECAPTCHA_SITE_KEY } from "./config.js";
 
 export const FB_VER = "12.19.0";
 export const DEMO = !firebaseConfig.apiKey || !firebaseConfig.projectId;
@@ -17,6 +17,10 @@ async function firebase() {
     import(base + "firebase-firestore.js"),
   ]);
   const app = appM.initializeApp(firebaseConfig);
+  if (RECAPTCHA_SITE_KEY) {
+    try { const ac = await import(base + "firebase-app-check.js"); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
+    catch (e) { console.warn("App Check", e); }
+  }
   const auth = authM.getAuth(app);
   const store = fsM.getFirestore(app);
   const ready = new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); });

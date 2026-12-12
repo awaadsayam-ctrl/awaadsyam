@@ -35,3 +35,6 @@ export const GRADES = ["الأول المتوسط", "الثاني المتوسط
 //    cloudName و uploadPreset من لوحة Cloudinary. طالما فارغين، الفيديوهات تتحفظ على هذا الجهاز فقط (تجريبي).
 //    logoId: معرّف صورة اللوجو المرفوعة على Cloudinary، وتُطبع على كل فيديو.
 export const CLOUDINARY = { cloudName: "jynyhrjg", uploadPreset: "awaadsyam_upload", folder: "awaadsyam/lessons", logoId: "logo-awaadsyam" };
+
+// 7) مفتاح reCAPTCHA v3 (عام) لحماية المساعد الذكي عبر Firebase App Check
+export const RECAPTCHA_SITE_KEY = "6LcPNEYuAAAAAO2h7WN_eY0uvJU7vpLDCQHF_mXf";
