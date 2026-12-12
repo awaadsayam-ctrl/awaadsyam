@@ -86,8 +86,8 @@
       let user;
       if (completing) user = await db.me();
       else {
-        if (isTeacherEmail(f.email.value)) throw new Error("هذا البريد مخصص للمعلم، استخدم تسجيل الدخول");
         user = await db.register(f.name.value.trim(), f.email.value, f.password.value);
+        if (isTeacherEmail(user.email)) return (location.href = "teacher.html");
       }
       const profile = { name: (f.name.value.trim() || user.name), phone: f.phone.value.trim(), role, createdAt: new Date().toISOString() };
       if (role === "student") profile.grade = f.grade.value;

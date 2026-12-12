@@ -5,12 +5,12 @@
 // 1) إعدادات Firebase: انسخها من Firebase Console ← Project settings ← Your apps ← Web app
 //    طالما الحقول فارغة، تعمل المنصة "بوضع تجريبي" ببيانات محفوظة في المتصفح فقط.
 export const firebaseConfig = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  storageBucket: "",
-  messagingSenderId: "",
-  appId: "",
+  apiKey: "AIzaSyALa2ukb2_Y_00u_fMzM13UY60PA2zuzhc",
+  authDomain: "awaadsyam-d085a.firebaseapp.com",
+  projectId: "awaadsyam-d085a",
+  storageBucket: "awaadsyam-d085a.firebasestorage.app",
+  messagingSenderId: "152476245116",
+  appId: "1:152476245116:web:5c1a7085dcee5f14ed7df9",
 };
 
 // 2) بريد حساب المعلم (ومساعديه). أي حساب بهذا البريد يدخل على لوحة المعلم.
