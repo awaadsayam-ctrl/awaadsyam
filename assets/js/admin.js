@@ -171,6 +171,10 @@ export async function initAdmin(ctx) {
       <div class="section-title"><h2>بيانات الدفع</h2><button class="btn sm light" id="addMethod"><i class="fa-solid fa-plus"></i> طريقة دفع</button></div>
       <div class="card"><div class="field"><label>تعليمات الدفع للطالب</label><textarea id="sInstr" rows="2">${esc(ST.payment.instructions || "")}</textarea></div>
         <div id="methods">${(ST.payment.methods || []).map(methodRow).join("")}</div></div>
+      <div class="section-title"><h2>🤖 المساعد الذكي</h2></div>
+      <div class="card"><label class="st-opt"><input type="checkbox" id="aiOn" ${ST.ai?.enabled === false ? "" : "checked"}> <span>تفعيل المساعد الذكي Mr. Awad AI للطلاب</span></label>
+        <div class="row" style="margin-top:.8rem"><div class="field"><label>عدد الأسئلة المسموح لكل طالب في اليوم</label><input type="number" id="aiLimit" min="1" max="500" value="${ST.ai?.dailyLimit ?? 40}"></div></div>
+        <div class="field"><label>تعليمات إضافية للمساعد (أسلوبك في الشرح، أشياء يركّز عليها أو يتجنبها)</label><textarea id="aiExtra" rows="3" placeholder="مثال: استخدم أمثلة من منهج الصف الثالث الثانوي، وذكّر الطلاب بحصة المراجعة يوم الخميس">${esc(ST.ai?.extra || "")}</textarea></div></div>
       <button class="btn shine xl block" id="saveSet" style="margin-top:1.4rem"><i class="fa-solid fa-floppy-disk"></i> حفظ كل الإعدادات</button>`;
     const prev = () => { const p = Number(box.querySelector('[data-plan="2"] [data-f=price]').value) || 0; $("#durPreview").textContent = p ? "مثال الباقة الذهبية: " + [1, 3, 6, 12].map((m) => `${m} ش = ${money(Math.round(p * m * (1 - (Number(box.querySelector(`[data-dur="${m}"]`).value) || 0) / 100)), ST.currency)}`).join(" • ") : ""; };
     box.addEventListener("input", prev); prev();
@@ -184,7 +188,8 @@ export async function initAdmin(ctx) {
       const durations = Object.fromEntries($$("[data-dur]", box).map((i) => [i.dataset.dur, Number(i.value) || 0]));
       const methods = $$(".method", box).map((r) => ({ label: $("[data-m=label]", r).value.trim(), details: $("[data-m=details]", r).value.trim() })).filter((x) => x.label);
       e.target.disabled = true;
-      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "ريال", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, durations, payment: { instructions: $("#sInstr").value.trim(), methods } });
+      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "ريال", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
+          ai: { enabled: $("#aiOn").checked, dailyLimit: Number($("#aiLimit").value) || 40, extra: $("#aiExtra").value.trim() } });
         toast("تم حفظ الإعدادات، وظهرت على الموقع ✓"); confetti(60); renderFinance(); } catch (err) { toast(err.message, "err"); } finally { e.target.disabled = false; }
     };
   }

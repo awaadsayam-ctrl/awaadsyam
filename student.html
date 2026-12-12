@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=7">
+<link rel="stylesheet" href="assets/css/style.css?v=9">
 </head>
 <body>
 <main class="app wrap">
@@ -61,6 +61,7 @@
   import { ring, confetti } from "./assets/js/fx.js";
   import { playerHTML, mountPlayer, uploadImage } from "./assets/js/media.js";
   import { getSettings, priceFor, money } from "./assets/js/settings.js";
+  import { mountAssistant } from "./assets/js/ai.js";
 
   const { user, profile } = await guard("student");
   header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
@@ -233,6 +234,7 @@
     } catch (err) { toast(err.message, "err"); btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال طلب الاشتراك'; }
   };
   tabs();
+  mountAssistant({ user, profile, lessons, results });
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // طبقة البيانات: Firebase عند وجود الإعدادات، ووضع تجريبي (localStorage) عند غيابها
 import { firebaseConfig, TEACHER_EMAILS } from "./config.js";
 
-const FB_VER = "10.12.2";
+export const FB_VER = "12.19.0";
 export const DEMO = !firebaseConfig.apiKey || !firebaseConfig.projectId;
 const teacherEmails = TEACHER_EMAILS.map((e) => e.trim().toLowerCase()).concat(DEMO ? ["teacher@demo.com"] : []);
 export const isTeacherEmail = (email) => !!email && teacherEmails.includes(email.toLowerCase());
@@ -20,9 +20,10 @@ async function firebase() {
   const auth = authM.getAuth(app);
   const store = fsM.getFirestore(app);
   const ready = new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); });
-  fb = { authM, fsM, auth, store, ready };
+  fb = { authM, fsM, auth, store, ready, app };
   return fb;
 }
+export { firebase as getFirebase };
 const fbUser = (u) => (u ? { id: u.uid, email: u.email, name: u.displayName || "" } : null);
 const fbErr = (e) => {
   const m = {
