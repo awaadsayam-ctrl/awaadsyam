@@ -6,7 +6,7 @@
 <title>لوحة المعلم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=5">
+<link rel="stylesheet" href="assets/css/style.css?v=6">
 </head>
 <body>
 <main class="app wrap">
@@ -48,7 +48,7 @@
   import { db } from "./assets/js/db.js";
   import { PLANS } from "./assets/js/config.js";
   import { $, $$, esc, toast, header, tabs, guard, modal, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
-  import { uploadVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD } from "./assets/js/media.js";
+  import { uploadVideo, compressVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD } from "./assets/js/media.js";
   import { confetti } from "./assets/js/fx.js";
 
   const { user } = await guard("teacher");
@@ -163,7 +163,8 @@
         <div class="vstate"><i class="fa-solid ${item[k + "Id"] ? "fa-circle-check" : "fa-film"}"></i> <span>${item[k + "Id"] ? "فيديو مرفوع" + (item[k + "Dur"] ? " • " + fmtDur(item[k + "Dur"]) : "") : "لم يُضف فيديو بعد"}</span></div>
         <div class="vbtns"><label class="btn light sm"><i class="fa-solid fa-upload"></i> رفع من الجهاز<input type="file" accept="video/*" hidden></label>
         <button type="button" class="btn light sm" data-go-studio><i class="fa-solid fa-video"></i> سجّل من الاستوديو</button></div>
-        <div class="upbar" hidden><div class="bar"><i style="width:0"></i></div><small></small></div></div></div>`;
+        <div class="upbar" hidden><div class="bar"><i style="width:0"></i></div><small></small></div>
+        <small class="muted" style="display:block;margin-top:.5rem"><i class="fa-solid fa-wand-magic-sparkles"></i> الفيديو بيتضغط تلقائيًا قبل الرفع مع الحفاظ على وضوح الصورة</small></div></div>`;
       return `<div class="field"><label>${label}</label><input type="${type}" name="${k}" value="${esc(v)}" ${r} ${type === "url" ? 'class="ltr"' : ""}></div>`;
     };
     const m = modal(`<h3>${item.id ? "تعديل" : "إضافة"} ${sc.title}</h3><form>${sc.fields.map(inp).join("")}<button class="btn block shine" type="submit">حفظ</button></form>`);
@@ -187,7 +188,11 @@
             const vf = $(`.vfield[data-k="${k}"]`, f);
             if (vf._file) {
               const bar = $(".upbar", vf); bar.hidden = false;
-              const up = await uploadVideo(vf._file, (p) => { $(".bar i", bar).style.width = p + "%"; $("small", bar).textContent = `جاري الرفع… ${p}%`; });
+              const show = (p, t) => { $(".bar i", bar).style.width = p + "%"; $("small", bar).textContent = t; };
+              show(0, "جاري ضغط الفيديو…");
+              const cz = await compressVideo(vf._file, (p) => show(p, `جاري ضغط الفيديو… ${p}%`));
+              if (cz.compressed) toast(`تم ضغط الفيديو من ${(cz.before / 1048576).toFixed(0)} إلى ${(cz.after / 1048576).toFixed(0)} ميجا ✓`);
+              const up = await uploadVideo(cz.blob, (p) => show(p, `جاري الرفع… ${p}%`));
               data[k + "Id"] = up.videoId; data[k + "Url"] = up.videoUrl; data[k + "Dur"] = up.duration;
               if (k === "video" && up.duration && !f.duration?.value.trim()) f.duration.value = Math.max(1, Math.round(up.duration / 60)) + " دقيقة";
             } else if (req && !item[k + "Id"]) throw new Error("أضف فيديو الدرس أولًا");

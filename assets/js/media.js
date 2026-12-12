@@ -10,6 +10,37 @@ const idb = () => new Promise((res, rej) => { const r = indexedDB.open("awad_vid
 async function idbPut(key, blob) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction("v", "readwrite"); t.objectStore("v").put(blob, key); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
 async function idbGet(key) { const d = await idb(); return new Promise((res) => { const r = d.transaction("v").objectStore("v").get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
 
+// ---------------------------------------------------------------- ضغط قبل الرفع
+// يحوّل الفيديو إلى MP4 مضغوط داخل المتصفح (WebCodecs + معالج الجهاز)، بحد أقصى 1080p و30 إطار،
+// بجودة عالية تحافظ على وضوح الكتابة. لو الضغط مش مدعوم أو الناتج أكبر، يرجّع الملف الأصلي.
+export async function compressVideo(file, onProgress = () => {}) {
+  if (!("VideoEncoder" in window) || file.size < 6 * 1048576) return { blob: file, compressed: false };
+  try {
+    const MB = await import("../vendor/mediabunny.min.mjs");
+    const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+    const target = new MB.BufferTarget();
+    const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: "in-memory" }), target });
+    const vcodec = await MB.getFirstEncodableVideoCodec(["avc", "vp9", "av1"]);
+    const conv = await MB.Conversion.init({
+      input, output, tracks: "primary",
+      video: (t) => {
+        const h = Math.min(1080, t.displayHeight || 1080), o = { quality: MB.QUALITY_HIGH, frameRate: 30, keyFrameInterval: 4 };
+        if (h < t.displayHeight) o.height = h - (h % 2);
+        if (vcodec) o.codec = vcodec;
+        return o;
+      },
+      audio: { quality: MB.QUALITY_MEDIUM, numberOfChannels: 2 },
+    });
+    if (!conv.isValid) return { blob: file, compressed: false };
+    conv.onProgress = (p) => onProgress(Math.round(p * 100));
+    await conv.execute();
+    const out = new Blob([target.buffer], { type: "video/mp4" });
+    out.name = (file.name || "lesson").replace(/\.[^.]+$/, "") + ".mp4";
+    if (out.size >= file.size * 0.95) return { blob: file, compressed: false };
+    return { blob: out, compressed: true, before: file.size, after: out.size };
+  } catch (e) { console.warn("compress failed", e); return { blob: file, compressed: false }; }
+}
+
 // ---------------------------------------------------------------- رفع
 // يعيد { videoId, videoUrl, duration, local }
 export async function uploadVideo(blob, onProgress = () => {}) {
