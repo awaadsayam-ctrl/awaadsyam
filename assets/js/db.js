@@ -18,7 +18,7 @@ async function firebase() {
   ]);
   const app = appM.initializeApp(firebaseConfig);
   if (RECAPTCHA_SITE_KEY) {
-    try { const ac = await import(base + "firebase-app-check.js"); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
+    try { const ac = await import(base + "firebase-app-check.js"); ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true }); }
     catch (e) { console.warn("App Check", e); }
   }
   const auth = authM.getAuth(app);
