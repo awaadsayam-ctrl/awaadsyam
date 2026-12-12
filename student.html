@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=4">
+<link rel="stylesheet" href="assets/css/style.css?v=5">
 </head>
 <body>
 <main class="app wrap">
@@ -41,6 +41,7 @@
   import { PLANS, WHATSAPP } from "./assets/js/config.js";
   import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
   import { ring, confetti } from "./assets/js/fx.js";
+  import { playerHTML, mountPlayer } from "./assets/js/media.js";
 
   const { user, profile } = await guard("student");
   header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["حسابي", "account"]]);
@@ -101,10 +102,11 @@
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-lesson]"); if (!b) return;
     const l = lessons.find((x) => x.id === b.dataset.lesson); if (!l || !can(l)) return;
-    const m = modal(`<h3 class="ltr" style="text-align:right">${esc(l.title)}</h3>${protectedViewer(l.videoUrl, mark)}
+    const m = modal(`<h3 class="ltr" style="text-align:right">${esc(l.title)}</h3>${l.videoId ? playerHTML(mark) : protectedViewer(l.videoUrl, mark)}
       ${l.description ? `<p class="muted" style="margin-top:.8rem">${esc(l.description)}</p>` : ""}
       <button class="btn block" id="markDone" style="margin-top:1rem" ${done.has(l.id) ? "disabled" : ""}>${done.has(l.id) ? "✓ تم إنهاء الدرس" : "أنهيت الدرس"}</button>`, { wide: true, onClose: () => stop() });
     const stop = animateWatermark(m.el);
+    if (l.videoId) mountPlayer(m.el, l);
     $("#markDone", m.el).onclick = async (ev) => {
       ev.target.disabled = true;
       try {
@@ -143,7 +145,7 @@
     const ok = can(v), start = new Date(v.startsAt), past = start < new Date(Date.now() - 2 * 36e5);
     const soon = !past && start - new Date() < 30 * 6e4;
     let act = lockedBadge(v.minPlan);
-    if (ok) act = past ? (v.recordingUrl ? `<button class="btn sm light" data-rec="${v.id}">التسجيل</button>` : `<span class="pill">انتهت</span>`)
+    if (ok) act = past ? (v.recordingUrl || v.recId ? `<button class="btn sm light" data-rec="${v.id}">التسجيل</button>` : `<span class="pill">انتهت</span>`)
       : v.link ? (soon ? `<a class="btn sm" href="${esc(v.link)}" target="_blank" rel="noopener">ادخل الآن</a>` : `<span class="pill gold">يفتح قبل الموعد بنصف ساعة</span>`) : `<span class="pill">الرابط قريبًا</span>`;
     return `<div class="item ${ok ? "" : "locked"}"><div class="ic" style="${past ? "" : "background:var(--red);color:#fff"}"><i class="fa-solid fa-tower-broadcast"></i></div>
       <div class="tx"><h4>${esc(v.title)}</h4><small>${fmtDate(v.startsAt, true)}</small></div>${act}</div>`;
@@ -153,8 +155,9 @@
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-rec]"); if (!b) return;
     const v = live.find((x) => x.id === b.dataset.rec); if (!v || !can(v)) return;
-    const m = modal(`<h3>${esc(v.title)}</h3>${protectedViewer(v.recordingUrl, mark)}`, { wide: true, onClose: () => stop() });
+    const m = modal(`<h3>${esc(v.title)}</h3>${v.recId ? playerHTML(mark) : protectedViewer(v.recordingUrl, mark)}`, { wide: true, onClose: () => stop() });
     const stop = animateWatermark(m.el);
+    if (v.recId) mountPlayer(m.el, v, "rec");
   });
 
   // ---------------- حسابي

@@ -6,7 +6,7 @@
 <title>لوحة المعلم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=4">
+<link rel="stylesheet" href="assets/css/style.css?v=5">
 </head>
 <body>
 <main class="app wrap">
@@ -17,6 +17,27 @@
     <div class="section-title"><h2>الطلاب والاشتراكات</h2><input id="search" placeholder="بحث بالاسم أو الجوال" style="max-width:280px"></div>
     <div class="table-wrap"><table id="stTable"></table></div></section>
   <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><button class="btn" data-new="lessons"><i class="fa-solid fa-plus"></i> درس جديد</button></div><div id="list-lessons"></div></section>
+  <section data-panel="studio">
+    <div class="section-title"><h2>🎬 استوديو التسجيل</h2><span class="muted">سجّل شرحك من هنا، واللوجو هيتطبع على الفيديو تلقائيًا</span></div>
+    <div class="studio">
+      <div class="stage"><canvas id="stCanvas"></canvas>
+        <div class="st-empty" id="stEmpty"><i class="fa-solid fa-clapperboard"></i><p>اختار طريقة التسجيل ودوس <b>«تجهيز»</b></p></div>
+        <div class="st-count" id="stCount" hidden></div>
+        <div class="st-timer" id="stTimer" hidden><span></span> <b>00:00</b></div>
+        <video id="stPreview" controls hidden></video>
+      </div>
+      <div class="st-side">
+        <div class="st-modes" id="stModes">
+          <button class="on" data-mode="screen+cam"><i class="fa-solid fa-display"></i><b>الشاشة + الكاميرا</b><small>شرح على الشاشة ووشّك في دايرة</small></button>
+          <button data-mode="screen"><i class="fa-solid fa-desktop"></i><b>الشاشة فقط</b><small>عرض شرائح أو سبورة</small></button>
+          <button data-mode="cam"><i class="fa-solid fa-camera"></i><b>الكاميرا فقط</b><small>كلام مباشر للطلاب</small></button>
+        </div>
+        <label class="st-opt"><input type="checkbox" id="stMic" checked> <span>تسجيل الصوت من المايك</span></label>
+        <label class="st-opt" id="stPosRow"><span>مكان الكاميرا:</span> <select id="stPos" style="width:auto"><option value="bl">تحت يسار</option><option value="br">تحت يمين</option></select></label>
+        <div class="st-actions" id="stActions"></div>
+      </div>
+    </div>
+  </section>
   <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2><button class="btn" id="newExam"><i class="fa-solid fa-plus"></i> اختبار جديد</button></div><div id="list-exams"></div></section>
   <section data-panel="notes"><div class="section-title"><h2>المذكرات</h2><button class="btn" data-new="notes"><i class="fa-solid fa-plus"></i> مذكرة جديدة</button></div><div id="list-notes"></div></section>
   <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2><button class="btn" data-new="live"><i class="fa-solid fa-plus"></i> حصة جديدة</button></div><div id="list-live"></div></section>
@@ -27,9 +48,11 @@
   import { db } from "./assets/js/db.js";
   import { PLANS } from "./assets/js/config.js";
   import { $, $$, esc, toast, header, tabs, guard, modal, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
+  import { uploadVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD } from "./assets/js/media.js";
+  import { confetti } from "./assets/js/fx.js";
 
   const { user } = await guard("teacher");
-  header(user, "teacher", [["الرئيسية", "overview"], ["الطلاب", "students"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["النتائج", "results"]]);
+  header(user, "teacher", [["الرئيسية", "overview"], ["الطلاب", "students"], ["الدروس", "lessons"], ["🎬 الاستوديو", "studio"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["النتائج", "results"]]);
 
   const S = {};
   async function loadAll() {
@@ -108,7 +131,7 @@
   const SCHEMA = {
     lessons: { title: "درس", icon: "fa-circle-play", fields: [
       ["title", "عنوان الدرس", "text", true], ["unit", "الوحدة (مثال: Unit 1)", "text", true], ["order", "الترتيب داخل الوحدة", "number"],
-      ["videoUrl", "رابط الفيديو (YouTube غير مُدرج / Vimeo / Google Drive / mp4)", "url", true], ["duration", "المدة (مثال: 15 دقيقة)", "text"],
+      ["video", "فيديو الدرس", "video", true], ["duration", "المدة (تتحسب تلقائيًا)", "text"],
       ["description", "وصف مختصر", "textarea"], ["minPlan", "متاح من باقة", "plan"]],
       sub: (x) => `${x.unit || ""} • ترتيب ${x.order || 0} • ${x.duration || ""}` },
     notes: { title: "مذكرة", icon: "fa-file-lines", fields: [
@@ -116,7 +139,7 @@
       sub: (x) => x.unit || "" },
     live: { title: "حصة لايف", icon: "fa-tower-broadcast", fields: [
       ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true], ["link", "رابط الدخول (Zoom / Meet / YouTube Live)", "url"],
-      ["recordingUrl", "رابط التسجيل بعد انتهاء الحصة", "url"], ["minPlan", "متاحة من باقة", "plan"]],
+      ["rec", "تسجيل الحصة بعد انتهائها", "video"], ["minPlan", "متاحة من باقة", "plan"]],
       sub: (x) => fmtDate(x.startsAt, true) },
   };
   function renderList(col) {
@@ -125,27 +148,63 @@
     if (col === "live") items.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
     $("#list-" + col).innerHTML = items.length ? items.map((x) => `<div class="item"><div class="ic"><i class="fa-solid ${sc.icon}"></i></div>
       <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(sc.sub(x))} • <span class="pill gold">${planName(x.minPlan || 1)}+</span></small></div>
+      ${x.videoId || x.recId ? `<button class="btn sm light" data-preview="${col}:${x.id}" title="معاينة"><i class="fa-solid fa-eye"></i></button>` : ""}
       <button class="btn sm light" data-edit="${col}:${x.id}"><i class="fa-solid fa-pen"></i></button>
       <button class="btn sm danger" data-del="${col}:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`).join("") : `<div class="empty">لا يوجد ${sc.title} بعد</div>`;
   }
-  function editForm(col, item = {}) {
+  function editForm(col, item = {}, preset = {}) {
     const sc = SCHEMA[col];
     const inp = ([k, label, type, req]) => {
       const v = item[k] ?? "", r = req ? "required" : "";
       if (type === "textarea") return `<div class="field"><label>${label}</label><textarea name="${k}">${esc(v)}</textarea></div>`;
       if (type === "plan") return `<div class="field"><label>${label}</label><select name="${k}">${planOpts(v || 1)}</select></div>`;
       if (type === "datetime") return `<div class="field"><label>${label}</label><input type="datetime-local" name="${k}" value="${toLocal(v)}" ${r}></div>`;
+      if (type === "video") return `<div class="field"><label>${label}</label><div class="vfield" data-k="${k}" data-req="${req ? 1 : ""}">
+        <div class="vstate"><i class="fa-solid ${item[k + "Id"] ? "fa-circle-check" : "fa-film"}"></i> <span>${item[k + "Id"] ? "فيديو مرفوع" + (item[k + "Dur"] ? " • " + fmtDur(item[k + "Dur"]) : "") : "لم يُضف فيديو بعد"}</span></div>
+        <div class="vbtns"><label class="btn light sm"><i class="fa-solid fa-upload"></i> رفع من الجهاز<input type="file" accept="video/*" hidden></label>
+        <button type="button" class="btn light sm" data-go-studio><i class="fa-solid fa-video"></i> سجّل من الاستوديو</button></div>
+        <div class="upbar" hidden><div class="bar"><i style="width:0"></i></div><small></small></div></div></div>`;
       return `<div class="field"><label>${label}</label><input type="${type}" name="${k}" value="${esc(v)}" ${r} ${type === "url" ? 'class="ltr"' : ""}></div>`;
     };
-    const m = modal(`<h3>${item.id ? "تعديل" : "إضافة"} ${sc.title}</h3><form>${sc.fields.map(inp).join("")}<button class="btn block">حفظ</button></form>`);
+    const m = modal(`<h3>${item.id ? "تعديل" : "إضافة"} ${sc.title}</h3><form>${sc.fields.map(inp).join("")}<button class="btn block shine" type="submit">حفظ</button></form>`);
+    const setFile = (vf, blob) => {
+      vf._file = blob; const mb = (blob.size / 1048576).toFixed(1);
+      $(".vstate", vf).innerHTML = `<i class="fa-solid fa-film"></i> <span>جاهز للرفع: ${esc(blob.name || "تسجيل الاستوديو")} (${mb} ميجا)</span>`;
+      vf.classList.add("ready");
+    };
+    $$(".vfield", m.el).forEach((vf) => {
+      $("input[type=file]", vf).onchange = (e) => e.target.files[0] && setFile(vf, e.target.files[0]);
+      $("[data-go-studio]", vf).onclick = () => { m.close(); document.querySelector('[data-tab=studio]').click(); };
+    });
+    if (preset.blob) { const vf = $(".vfield", m.el); if (vf) setFile(vf, preset.blob); }
+    if (preset.dur && m.el.querySelector("[name=duration]")) m.el.querySelector("[name=duration]").value = Math.max(1, Math.round(preset.dur / 60)) + " دقيقة";
     $("form", m.el).onsubmit = async (e) => {
-      e.preventDefault(); const f = e.target, data = {};
-      sc.fields.forEach(([k, , type]) => { let v = f[k].value.trim(); if (type === "number" || type === "plan") v = Number(v) || (type === "plan" ? 1 : 0); if (type === "datetime") v = new Date(v).toISOString(); data[k] = v; });
-      try { await db.set(col, data, item.id); S[col] = await db.list(col); renderList(col); renderOverview(); m.close(); toast("تم الحفظ"); } catch (err) { toast(err.message, "err"); }
+      e.preventDefault(); const f = e.target, data = {}, btn = $("[type=submit]", f);
+      try {
+        btn.disabled = true;
+        for (const [k, , type, req] of sc.fields) {
+          if (type === "video") {
+            const vf = $(`.vfield[data-k="${k}"]`, f);
+            if (vf._file) {
+              const bar = $(".upbar", vf); bar.hidden = false;
+              const up = await uploadVideo(vf._file, (p) => { $(".bar i", bar).style.width = p + "%"; $("small", bar).textContent = `جاري الرفع… ${p}%`; });
+              data[k + "Id"] = up.videoId; data[k + "Url"] = up.videoUrl; data[k + "Dur"] = up.duration;
+              if (k === "video" && up.duration && !f.duration?.value.trim()) f.duration.value = Math.max(1, Math.round(up.duration / 60)) + " دقيقة";
+            } else if (req && !item[k + "Id"]) throw new Error("أضف فيديو الدرس أولًا");
+            continue;
+          }
+          let v = f[k].value.trim(); if (type === "number" || type === "plan") v = Number(v) || (type === "plan" ? 1 : 0); if (type === "datetime") v = new Date(v).toISOString(); data[k] = v;
+        }
+        const { id, ...old } = item;
+        await db.set(col, { ...old, ...data }, item.id); S[col] = await db.list(col); renderList(col); renderOverview(); m.close(); toast("تم الحفظ ✓");
+      } catch (err) { toast(err.message, "err"); btn.disabled = false; }
     };
   }
   document.addEventListener("click", async (e) => {
     const n = e.target.closest("[data-new]"); if (n) return editForm(n.dataset.new);
+    const pv = e.target.closest("[data-preview]");
+    if (pv) { const [c, id] = pv.dataset.preview.split(":"); const it = S[c].find((x) => x.id === id);
+      const m = modal(`<h3>${esc(it.title)}</h3>${playerHTML("معاينة المعلم")}`, { wide: true }); return mountPlayer(m.el, it, c === "live" ? "rec" : "video"); }
     const ed = e.target.closest("[data-edit]");
     if (ed) { const [c, id] = ed.dataset.edit.split(":"); const it = S[c].find((x) => x.id === id); return c === "exams" ? examForm(it) : editForm(c, it); }
     const del = e.target.closest("[data-del]");
@@ -215,6 +274,53 @@
       return `<tr><td>${esc(name(r.studentId))}</td><td>${esc(r.examTitle)}</td><td>${r.score}/${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("") : `<tr><td colspan="5" class="muted" style="text-align:center">لا توجد نتائج</td></tr>`);
   }
 
+
+  // ================= استوديو التسجيل
+  const studio = new Studio($("#stCanvas")); let stMode = "screen+cam", stBlob = null, stTick = null;
+  $$("#stModes button").forEach((b) => (b.onclick = () => { if (studio.rec) return; stMode = b.dataset.mode; $$("#stModes button").forEach((x) => x.classList.toggle("on", x === b)); $("#stPosRow").hidden = stMode !== "screen+cam"; }));
+  $("#stPos").onchange = (e) => (studio.camPos = e.target.value);
+  const stAct = (html) => { $("#stActions").innerHTML = html; };
+  function stIdle() {
+    $("#stPreview").hidden = true; $("#stCanvas").hidden = false; $("#stEmpty").hidden = false; $("#stTimer").hidden = true;
+    stAct(`<button class="btn shine block" id="stOpen"><i class="fa-solid fa-plug"></i> تجهيز</button>`);
+    $("#stOpen").onclick = async () => {
+      if (!navigator.mediaDevices?.getDisplayMedia && stMode !== "cam") return toast("تسجيل الشاشة محتاج متصفح كمبيوتر زي Chrome أو Edge", "err");
+      try { await studio.open(stMode, { mic: $("#stMic").checked }); } catch (err) { studio.close(); return toast("لازم تسمح بالوصول للشاشة/الكاميرا/المايك", "err"); }
+      studio.onScreenEnd = () => { if (studio.rec) stStop(); else { studio.close(); stIdle(); } };
+      $("#stEmpty").hidden = true; stReady();
+    };
+  }
+  function stReady() {
+    stAct(`<button class="btn danger block" id="stRec"><i class="fa-solid fa-circle"></i> ابدأ التسجيل</button><button class="btn light block" id="stCancel">إلغاء</button>`);
+    $("#stCancel").onclick = () => { studio.close(); stIdle(); };
+    $("#stRec").onclick = async () => {
+      const c = $("#stCount"); c.hidden = false;
+      for (const n of [3, 2, 1]) { c.textContent = n; c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); await new Promise((r) => setTimeout(r, 900)); }
+      c.hidden = true; studio.start(); $("#stTimer").hidden = false; stRecording();
+      stTick = setInterval(() => { const t = studio.elapsed(); $("#stTimer b").textContent = `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; }, 500);
+    };
+  }
+  function stRecording() {
+    const paused = studio.rec?.state === "paused";
+    $("#stTimer").classList.toggle("paused", paused);
+    stAct(`<button class="btn light block" id="stPause"><i class="fa-solid ${paused ? "fa-play" : "fa-pause"}"></i> ${paused ? "استكمال" : "إيقاف مؤقت"}</button><button class="btn navy block" id="stStop"><i class="fa-solid fa-stop"></i> إنهاء التسجيل</button>`);
+    $("#stPause").onclick = () => { paused ? studio.resume() : studio.pause(); stRecording(); };
+    $("#stStop").onclick = stStop;
+  }
+  async function stStop() {
+    clearInterval(stTick); const dur = studio.elapsed(); stBlob = await studio.stop(); studio.close();
+    $("#stTimer").hidden = true; if (!stBlob) return stIdle();
+    const pv = $("#stPreview"); pv.src = URL.createObjectURL(stBlob); pv.hidden = false; $("#stCanvas").hidden = true;
+    stAct(`<p class="muted" style="margin:0 0 .6rem">مدة التسجيل: <b>${fmtDur(dur)}</b> • ${(stBlob.size / 1048576).toFixed(1)} ميجا</p>
+      <button class="btn shine block" id="stSave"><i class="fa-solid fa-cloud-arrow-up"></i> حفظه كدرس جديد</button>
+      <button class="btn light block" id="stDl"><i class="fa-solid fa-download"></i> تنزيل نسخة على جهازي</button>
+      <button class="btn light block" id="stNew"><i class="fa-solid fa-rotate-left"></i> تسجيل جديد</button>`);
+    $("#stSave").onclick = () => { document.querySelector("[data-tab=lessons]").click(); editForm("lessons", {}, { blob: stBlob, dur }); };
+    $("#stDl").onclick = () => { const a = document.createElement("a"); a.href = pv.src; a.download = stBlob.name; a.click(); };
+    $("#stNew").onclick = () => { if (confirm("هيتمسح التسجيل الحالي لو ما حفظتوش. متأكد؟")) stIdle(); };
+    confetti(60);
+  }
+  stIdle();
   await loadAll();
   renderOverview(); renderStudents(); ["lessons", "notes", "live"].forEach(renderList); renderExams(); renderResults();
   tabs();

@@ -1,0 +1,136 @@
+// رفع الفيديوهات وتشغيلها من داخل المنصة
+// Cloudinary عند وجود الإعدادات، وIndexedDB (على هذا الجهاز فقط) في الوضع التجريبي
+import { CLOUDINARY } from "./config.js";
+
+export const CLOUD = !!(CLOUDINARY.cloudName && CLOUDINARY.uploadPreset);
+export const LOGO_SRC = "assets/img/nameplate.png";
+
+// ---------------------------------------------------------------- IndexedDB (تجريبي)
+const idb = () => new Promise((res, rej) => { const r = indexedDB.open("awad_videos", 1); r.onupgradeneeded = () => r.result.createObjectStore("v"); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+async function idbPut(key, blob) { const d = await idb(); return new Promise((res, rej) => { const t = d.transaction("v", "readwrite"); t.objectStore("v").put(blob, key); t.oncomplete = res; t.onerror = () => rej(t.error); }); }
+async function idbGet(key) { const d = await idb(); return new Promise((res) => { const r = d.transaction("v").objectStore("v").get(key); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); }
+
+// ---------------------------------------------------------------- رفع
+// يعيد { videoId, videoUrl, duration, local }
+export async function uploadVideo(blob, onProgress = () => {}) {
+  if (!CLOUD) {
+    const key = "v_" + Date.now().toString(36);
+    for (let p = 0; p <= 100; p += 20) { onProgress(p); await new Promise((r) => setTimeout(r, 80)); }
+    await idbPut(key, blob);
+    return { videoId: key, videoUrl: "", duration: await probeDuration(blob), local: true };
+  }
+  const fd = new FormData();
+  fd.append("file", blob, blob.name || "lesson.webm");
+  fd.append("upload_preset", CLOUDINARY.uploadPreset);
+  fd.append("folder", CLOUDINARY.folder || "awaadsyam/lessons");
+  const url = `https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/video/upload`;
+  const res = await new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest(); x.open("POST", url);
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
+    x.onload = () => { try { const j = JSON.parse(x.responseText); x.status < 300 ? resolve(j) : reject(new Error(j.error?.message || "تعذّر رفع الفيديو")); } catch { reject(new Error("تعذّر رفع الفيديو")); } };
+    x.onerror = () => reject(new Error("انقطع الاتصال أثناء الرفع"));
+    x.send(fd);
+  });
+  return { videoId: res.public_id, videoUrl: res.secure_url, duration: res.duration || 0, local: false };
+}
+
+function probeDuration(blob) {
+  return new Promise((res) => {
+    const v = document.createElement("video"); v.preload = "metadata"; v.src = URL.createObjectURL(blob);
+    v.onloadedmetadata = () => { const d = v.duration; URL.revokeObjectURL(v.src); res(isFinite(d) ? Math.round(d) : 0); };
+    v.onerror = () => res(0);
+  });
+}
+export const fmtDur = (s) => (s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}` : "");
+
+// ---------------------------------------------------------------- تشغيل
+// رابط تشغيل الفيديو مع طبع لوجو المعلم على الصورة نفسها (Cloudinary overlay)
+export async function videoSources(item, k = "video") {
+  const vid = item?.[k + "Id"];
+  if (!vid) return [];
+  if (!CLOUD || vid.startsWith("v_")) { const b = await idbGet(vid); return b ? [URL.createObjectURL(b)] : []; }
+  const base = `https://res.cloudinary.com/${CLOUDINARY.cloudName}/video/upload`;
+  const id = vid;
+  const plain = `${base}/q_auto/${id}.mp4`;
+  if (!CLOUDINARY.logoId) return [plain];
+  const logo = CLOUDINARY.logoId.replace(/\//g, ":");
+  return [`${base}/l_${logo},g_north_east,w_0.22,fl_relative,x_0.02,y_0.03,o_90/q_auto/${id}.mp4`, plain];
+}
+
+// مشغّل الفيديو المحمي: لوجو المعلم ثابت + علامة مائية متحركة باسم الطالب
+export function playerHTML(mark) {
+  return `<div class="viewer vplayer" oncontextmenu="return false">
+    <video playsinline controls controlslist="nodownload noplaybackrate noremoteplayback" disablepictureinpicture preload="metadata"></video>
+    <img class="vlogo" src="${LOGO_SRC}" alt="">
+    <div class="wm">${String(mark || "").replace(/[<>&]/g, "")}</div>
+    <div class="vload"><span></span></div></div>`;
+}
+export async function mountPlayer(root, item, k = "video") {
+  const v = root.querySelector("video"), load = root.querySelector(".vload");
+  const srcs = await videoSources(item, k);
+  if (!srcs.length) { load.innerHTML = "<p>الفيديو غير متاح على هذا الجهاز</p>"; return; }
+  let i = 0; v.src = srcs[0];
+  v.onerror = () => { if (++i < srcs.length) v.src = srcs[i]; else load.innerHTML = "<p>الفيديو بيتجهّز… جرّب كمان دقيقة</p>"; };
+  v.onloadeddata = () => load.remove();
+}
+
+// ---------------------------------------------------------------- استوديو التسجيل
+// يدمج الشاشة/الكاميرا على لوحة رسم ويطبع اللوجو داخل الفيديو نفسه
+export class Studio {
+  constructor(canvas) { this.c = canvas; this.ctx = canvas.getContext("2d"); this.logo = new Image(); this.logo.src = LOGO_SRC; this.mode = "screen+cam"; this.camPos = "bl"; }
+  async open(mode, { mic = true } = {}) {
+    this.close(); this.mode = mode;
+    if (mode !== "cam") this.screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30, width: { ideal: 1920 } }, audio: true });
+    if (mode !== "screen") this.cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false });
+    if (mic) this.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    this.sv = this.screen && this._vid(this.screen); this.cv = this.cam && this._vid(this.cam);
+    this.screen?.getVideoTracks()[0].addEventListener("ended", () => this.onScreenEnd && this.onScreenEnd());
+    this._loop();
+  }
+  _vid(stream) { const v = document.createElement("video"); v.muted = true; v.playsInline = true; v.srcObject = stream; v.play(); return v; }
+  _loop() {
+    const { c, ctx } = this, W = (c.width = 1280), H = (c.height = 720);
+    const draw = () => {
+      this.raf = requestAnimationFrame(draw);
+      ctx.fillStyle = "#0b1430"; ctx.fillRect(0, 0, W, H);
+      const fit = (v, x, y, w, h, cover) => { const vw = v.videoWidth, vh = v.videoHeight; if (!vw) return; const s = cover ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh); const dw = vw * s, dh = vh * s; ctx.drawImage(v, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh); };
+      if (this.sv) fit(this.sv, 0, 0, W, H, false);
+      if (this.cv && !this.sv) fit(this.cv, 0, 0, W, H, true);
+      if (this.cv && this.sv) { // فقاعة الكاميرا
+        const d = 230, m = 28, x = this.camPos.endsWith("r") ? W - d - m : m, y = H - d - m;
+        ctx.save(); ctx.beginPath(); ctx.arc(x + d / 2, y + d / 2, d / 2, 0, 7); ctx.closePath(); ctx.clip(); fit(this.cv, x, y, d, d, true); ctx.restore();
+        ctx.lineWidth = 6; ctx.strokeStyle = "#d4a537"; ctx.beginPath(); ctx.arc(x + d / 2, y + d / 2, d / 2, 0, 7); ctx.stroke();
+      }
+      if (this.logo.complete && this.logo.naturalWidth) { const lw = 230, lh = lw * this.logo.naturalHeight / this.logo.naturalWidth; ctx.globalAlpha = 0.92; ctx.drawImage(this.logo, W - lw - 22, 20, lw, lh); ctx.globalAlpha = 1; }
+      if (this.rec?.state === "recording") { ctx.fillStyle = "#e5484d"; ctx.beginPath(); ctx.arc(34, 34, 9, 0, 7); ctx.fill(); }
+    };
+    draw();
+  }
+  start() {
+    const out = this.c.captureStream(30);
+    const audios = [this.mic, this.screen].filter((s) => s && s.getAudioTracks().length);
+    if (audios.length) {
+      this.ac = new AudioContext(); const dest = this.ac.createMediaStreamDestination();
+      audios.forEach((s) => this.ac.createMediaStreamSource(s).connect(dest));
+      dest.stream.getAudioTracks().forEach((t) => out.addTrack(t));
+    }
+    const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+    this.chunks = []; this.rec = new MediaRecorder(out, { mimeType: type, videoBitsPerSecond: 2_500_000 });
+    this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+    this.rec.start(1000); this.t0 = Date.now(); this.paused = 0;
+  }
+  pause() { if (this.rec?.state === "recording") { this.rec.pause(); this.pt = Date.now(); } }
+  resume() { if (this.rec?.state === "paused") { this.rec.resume(); this.paused += Date.now() - this.pt; } }
+  elapsed() { if (!this.rec) return 0; const now = this.rec.state === "paused" ? this.pt : Date.now(); return Math.floor((now - this.t0 - this.paused) / 1000); }
+  stop() {
+    return new Promise((res) => {
+      if (!this.rec || this.rec.state === "inactive") return res(null);
+      this.rec.onstop = () => { const b = new Blob(this.chunks, { type: this.rec.mimeType.split(";")[0] }); b.name = "lesson." + (b.type.includes("mp4") ? "mp4" : "webm"); res(b); };
+      this.rec.stop();
+    });
+  }
+  close() {
+    cancelAnimationFrame(this.raf); [this.screen, this.cam, this.mic].forEach((s) => s?.getTracks().forEach((t) => t.stop()));
+    this.screen = this.cam = this.mic = this.sv = this.cv = null; this.ac?.close(); this.ac = null; this.rec = null;
+  }
+}
