@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة المعلم | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main class="app wrap">
+  <section data-panel="overview"><h1>لوحة المعلم</h1><div class="stats" id="ovStats"></div>
+    <div class="grid"><div class="card"><h3>اشتراكات تنتهي خلال 5 أيام</h3><div id="ovExpiring"></div></div>
+    <div class="card"><h3>آخر نتائج الاختبارات</h3><div id="ovResults"></div></div></div></section>
+  <section data-panel="students">
+    <div class="section-title"><h2>الطلاب والاشتراكات</h2><input id="search" placeholder="بحث بالاسم أو الجوال" style="max-width:280px"></div>
+    <div class="table-wrap"><table id="stTable"></table></div></section>
+  <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><button class="btn" data-new="lessons"><i class="fa-solid fa-plus"></i> درس جديد</button></div><div id="list-lessons"></div></section>
+  <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2><button class="btn" id="newExam"><i class="fa-solid fa-plus"></i> اختبار جديد</button></div><div id="list-exams"></div></section>
+  <section data-panel="notes"><div class="section-title"><h2>المذكرات</h2><button class="btn" data-new="notes"><i class="fa-solid fa-plus"></i> مذكرة جديدة</button></div><div id="list-notes"></div></section>
+  <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2><button class="btn" data-new="live"><i class="fa-solid fa-plus"></i> حصة جديدة</button></div><div id="list-live"></div></section>
+  <section data-panel="results"><div class="section-title"><h2>كل النتائج</h2></div><div class="table-wrap"><table id="resTable"></table></div></section>
+</main>
+
+<script type="module">
+  import { db } from "./assets/js/db.js";
+  import { PLANS } from "./assets/js/config.js";
+  import { $, $$, esc, toast, header, tabs, guard, modal, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
+
+  const { user } = await guard("teacher");
+  header(user, "teacher", [["الرئيسية", "overview"], ["الطلاب", "students"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["النتائج", "results"]]);
+
+  const S = {};
+  async function loadAll() {
+    const cols = ["profiles", "subscriptions", "lessons", "exams", "notes", "live", "results", "progress"];
+    const r = await Promise.all(cols.map((c) => db.list(c).catch((e) => { toast(c + ": " + e.message, "err"); return []; })));
+    cols.forEach((c, i) => (S[c] = r[i]));
+  }
+  const planOpts = (v = 1) => Object.entries(PLANS).map(([k, p]) => `<option value="${k}" ${Number(v) === Number(k) ? "selected" : ""}>${p.name}</option>`).join("");
+  const toLocal = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
+
+  // ================= الرئيسية
+  function renderOverview() {
+    const students = S.profiles.filter((p) => p.role === "student");
+    const active = S.subscriptions.filter((s) => planLevel(s));
+    const byPlan = (l) => active.filter((s) => Number(s.plan) === l).length;
+    $("#ovStats").innerHTML = `
+      <div class="stat dark"><b>${students.length}</b><span>طالب مسجّل</span></div>
+      <div class="stat"><b>${active.length}</b><span>اشتراك ساري</span></div>
+      ${Object.entries(PLANS).map(([k, p]) => `<div class="stat"><b>${byPlan(Number(k))}</b><span>باقة ${p.name}</span></div>`).join("")}
+      <div class="stat"><b>${S.lessons.length}</b><span>درس منشور</span></div>
+      <div class="stat"><b>${S.results.length}</b><span>اختبار تم حلّه</span></div>`;
+    const name = (id) => S.profiles.find((p) => p.id === id)?.name || "—";
+    const exp = active.filter((s) => daysLeft(s) <= 5);
+    $("#ovExpiring").innerHTML = exp.length ? exp.map((s) => `<p>${esc(name(s.id))} — <span class="pill no">متبقي ${daysLeft(s)} يوم</span></p>`).join("") : `<p class="muted">لا يوجد</p>`;
+    const rs = [...S.results].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+    $("#ovResults").innerHTML = rs.length ? rs.map((r) => `<p>${esc(name(r.studentId))} • ${esc(r.examTitle)} — <b class="gold">${r.score}/${r.total}</b></p>`).join("") : `<p class="muted">لا يوجد</p>`;
+  }
+
+  // ================= الطلاب
+  function renderStudents() {
+    const q = $("#search").value.trim();
+    const students = S.profiles.filter((p) => p.role === "student" && (!q || p.name.includes(q) || (p.phone || "").includes(q)))
+      .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
+    const subOf = (id) => S.subscriptions.find((s) => s.id === id);
+    $("#stTable").innerHTML = `<tr><th>الطالب</th><th>الجوال</th><th>المرحلة</th><th>الاشتراك</th><th>الدروس</th><th>المتوسط</th><th>ولي الأمر</th><th></th></tr>` +
+      (students.length ? students.map((p) => {
+        const s = subOf(p.id), l = planLevel(s);
+        const res = S.results.filter((r) => r.studentId === p.id);
+        const avg = res.length ? Math.round(res.reduce((a, r) => a + r.score / r.total, 0) / res.length * 100) + "%" : "—";
+        const par = p.parentId ? S.profiles.find((x) => x.id === p.parentId) : null;
+        return `<tr><td><b>${esc(p.name)}</b></td><td class="ltr">${esc(p.phone)}</td><td>${esc(p.grade || "")}</td>
+          <td>${l ? `<span class="pill ok">${planName(l)}</span> <small class="muted">${daysLeft(s)} يوم</small>` : `<span class="pill no">${s ? "منتهي" : "غير مفعّل"}</span>`}</td>
+          <td>${S.progress.filter((x) => x.studentId === p.id).length}/${S.lessons.length}</td><td>${avg}</td>
+          <td>${par ? esc(par.name) + `<br><small class="ltr muted">${esc(par.phone || "")}</small>` : p.parentId ? "مربوط" : "—"}</td>
+          <td><button class="btn sm" data-sub="${p.id}">${l ? "تجديد / تعديل" : "تفعيل"}</button></td></tr>`;
+      }).join("") : `<tr><td colspan="8" style="text-align:center" class="muted">لا يوجد طلاب</td></tr>`);
+  }
+  $("#search").oninput = renderStudents;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sub]"); if (!b) return;
+    const p = S.profiles.find((x) => x.id === b.dataset.sub), s = S.subscriptions.find((x) => x.id === p.id);
+    const m = modal(`<h3>اشتراك: ${esc(p.name)}</h3>
+      ${s ? `<p class="muted">الحالي: ${planLevel(s) ? planName(planLevel(s)) + " حتى " + fmtDate(s.expiresAt) : "منتهي منذ " + fmtDate(s.expiresAt)}</p>` : ""}
+      <form id="subF"><div class="field"><label>الباقة</label><select name="plan">${planOpts(s?.plan || 2)}</select></div>
+      <div class="field"><label>المدة</label><select name="months"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option><option value="0">تاريخ محدد</option></select></div>
+      <div class="field" id="dateF" hidden><label>ينتهي في</label><input type="date" name="until"></div>
+      ${planLevel(s) ? `<label style="font-weight:400"><input type="checkbox" name="extend" checked style="width:auto"> إضافة المدة على الاشتراك الحالي</label>` : ""}
+      <div style="display:flex;gap:.5rem;margin-top:1rem"><button class="btn" style="flex:1">حفظ</button>${s ? `<button type="button" class="btn danger" id="cancelSub">إلغاء الاشتراك</button>` : ""}</div></form>`);
+    const f = $("#subF", m.el);
+    f.months.onchange = () => ($("#dateF", m.el).hidden = f.months.value !== "0");
+    f.onsubmit = async (ev) => {
+      ev.preventDefault();
+      let exp;
+      if (f.months.value === "0") { if (!f.until.value) return toast("اختر التاريخ", "err"); exp = new Date(f.until.value + "T23:59:00"); }
+      else { exp = f.extend?.checked && planLevel(s) ? new Date(s.expiresAt) : new Date(); exp.setMonth(exp.getMonth() + Number(f.months.value)); }
+      try {
+        await db.set("subscriptions", { plan: Number(f.plan.value), expiresAt: exp.toISOString(), updatedAt: new Date().toISOString() }, p.id);
+        S.subscriptions = await db.list("subscriptions"); renderStudents(); renderOverview(); m.close(); toast("تم حفظ الاشتراك");
+      } catch (err) { toast(err.message, "err"); }
+    };
+    const c = $("#cancelSub", m.el);
+    if (c) c.onclick = async () => { if (!confirm("إلغاء اشتراك " + p.name + "؟")) return; await db.remove("subscriptions", p.id); S.subscriptions = await db.list("subscriptions"); renderStudents(); renderOverview(); m.close(); toast("تم إلغاء الاشتراك"); };
+  });
+
+  // ================= محتوى عام (دروس/مذكرات/لايف)
+  const SCHEMA = {
+    lessons: { title: "درس", icon: "fa-circle-play", fields: [
+      ["title", "عنوان الدرس", "text", true], ["unit", "الوحدة (مثال: Unit 1)", "text", true], ["order", "الترتيب داخل الوحدة", "number"],
+      ["videoUrl", "رابط الفيديو (YouTube غير مُدرج / Vimeo / Google Drive / mp4)", "url", true], ["duration", "المدة (مثال: 15 دقيقة)", "text"],
+      ["description", "وصف مختصر", "textarea"], ["minPlan", "متاح من باقة", "plan"]],
+      sub: (x) => `${x.unit || ""} • ترتيب ${x.order || 0} • ${x.duration || ""}` },
+    notes: { title: "مذكرة", icon: "fa-file-lines", fields: [
+      ["title", "عنوان المذكرة", "text", true], ["unit", "الوحدة", "text"], ["fileUrl", "رابط الملف (Google Drive بصلاحية: أي شخص لديه الرابط)", "url", true], ["minPlan", "متاح من باقة", "plan"]],
+      sub: (x) => x.unit || "" },
+    live: { title: "حصة لايف", icon: "fa-tower-broadcast", fields: [
+      ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true], ["link", "رابط الدخول (Zoom / Meet / YouTube Live)", "url"],
+      ["recordingUrl", "رابط التسجيل بعد انتهاء الحصة", "url"], ["minPlan", "متاحة من باقة", "plan"]],
+      sub: (x) => fmtDate(x.startsAt, true) },
+  };
+  function renderList(col) {
+    const sc = SCHEMA[col]; let items = [...S[col]];
+    if (col === "lessons") items.sort((a, b) => (a.unit || "").localeCompare(b.unit || "", "en", { numeric: true }) || (a.order || 0) - (b.order || 0));
+    if (col === "live") items.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+    $("#list-" + col).innerHTML = items.length ? items.map((x) => `<div class="item"><div class="ic"><i class="fa-solid ${sc.icon}"></i></div>
+      <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(sc.sub(x))} • <span class="pill gold">${planName(x.minPlan || 1)}+</span></small></div>
+      <button class="btn sm light" data-edit="${col}:${x.id}"><i class="fa-solid fa-pen"></i></button>
+      <button class="btn sm danger" data-del="${col}:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`).join("") : `<div class="empty">لا يوجد ${sc.title} بعد</div>`;
+  }
+  function editForm(col, item = {}) {
+    const sc = SCHEMA[col];
+    const inp = ([k, label, type, req]) => {
+      const v = item[k] ?? "", r = req ? "required" : "";
+      if (type === "textarea") return `<div class="field"><label>${label}</label><textarea name="${k}">${esc(v)}</textarea></div>`;
+      if (type === "plan") return `<div class="field"><label>${label}</label><select name="${k}">${planOpts(v || 1)}</select></div>`;
+      if (type === "datetime") return `<div class="field"><label>${label}</label><input type="datetime-local" name="${k}" value="${toLocal(v)}" ${r}></div>`;
+      return `<div class="field"><label>${label}</label><input type="${type}" name="${k}" value="${esc(v)}" ${r} ${type === "url" ? 'class="ltr"' : ""}></div>`;
+    };
+    const m = modal(`<h3>${item.id ? "تعديل" : "إضافة"} ${sc.title}</h3><form>${sc.fields.map(inp).join("")}<button class="btn block">حفظ</button></form>`);
+    $("form", m.el).onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target, data = {};
+      sc.fields.forEach(([k, , type]) => { let v = f[k].value.trim(); if (type === "number" || type === "plan") v = Number(v) || (type === "plan" ? 1 : 0); if (type === "datetime") v = new Date(v).toISOString(); data[k] = v; });
+      try { await db.set(col, data, item.id); S[col] = await db.list(col); renderList(col); renderOverview(); m.close(); toast("تم الحفظ"); } catch (err) { toast(err.message, "err"); }
+    };
+  }
+  document.addEventListener("click", async (e) => {
+    const n = e.target.closest("[data-new]"); if (n) return editForm(n.dataset.new);
+    const ed = e.target.closest("[data-edit]");
+    if (ed) { const [c, id] = ed.dataset.edit.split(":"); const it = S[c].find((x) => x.id === id); return c === "exams" ? examForm(it) : editForm(c, it); }
+    const del = e.target.closest("[data-del]");
+    if (del) { const [c, id] = del.dataset.del.split(":"); const it = S[c].find((x) => x.id === id);
+      if (!confirm(`حذف "${it.title}"؟`)) return;
+      try { await db.remove(c, id); S[c] = await db.list(c); c === "exams" ? renderExams() : renderList(c); renderOverview(); toast("تم الحذف"); } catch (err) { toast(err.message, "err"); } }
+  });
+
+  // ================= الاختبارات
+  function renderExams() {
+    $("#list-exams").innerHTML = S.exams.length ? S.exams.map((x) => { let n = 0; try { n = JSON.parse(x.questions || "[]").length; } catch {}
+      const solved = S.results.filter((r) => r.examId === x.id).length;
+      return `<div class="item"><div class="ic"><i class="fa-solid fa-clipboard-check"></i></div><div class="tx"><h4>${esc(x.title)}</h4>
+      <small>${esc(x.unit || "")} • ${n} سؤال • ${x.durationMin || 0} دقيقة • حلّه ${solved} • <span class="pill gold">${planName(x.minPlan || 1)}+</span></small></div>
+      <button class="btn sm light" data-edit="exams:${x.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="exams:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`; }).join("") : `<div class="empty">لا توجد اختبارات بعد</div>`;
+  }
+  $("#newExam").onclick = () => examForm();
+  function qBlock(q = { type: "mcq", text: "", options: ["", "", "", ""], answer: 0, explain: "" }) {
+    const opts = q.type === "mcq" ? (q.options || ["", "", "", ""]) : ["", "", "", ""];
+    return `<div class="qedit"><div class="head"><select class="qtype" style="width:auto"><option value="mcq" ${q.type === "mcq" ? "selected" : ""}>اختيار من متعدد</option><option value="tf" ${q.type === "tf" ? "selected" : ""}>صح أو خطأ</option><option value="fill" ${q.type === "fill" ? "selected" : ""}>أكمل الفراغ</option></select>
+      <button type="button" class="btn sm danger qdel"><i class="fa-solid fa-trash"></i></button></div>
+      <div class="field"><input class="qtext ltr" placeholder="Question text" value="${esc(q.text)}"></div>
+      <div class="t-mcq" ${q.type === "mcq" ? "" : "hidden"}>${opts.map((o, j) => `<div style="display:flex;gap:.5rem;align-items:center;margin-bottom:.4rem"><input type="radio" class="qans" name="ans${Math.random()}" value="${j}" ${q.type === "mcq" && Number(q.answer) === j ? "checked" : ""} style="width:auto" title="الإجابة الصحيحة"><input class="qopt ltr" placeholder="Option ${j + 1}" value="${esc(o)}"></div>`).join("")}<small class="muted">اختر الدائرة بجانب الإجابة الصحيحة</small></div>
+      <div class="t-tf" ${q.type === "tf" ? "" : "hidden"}><select class="qtf"><option value="true" ${q.answer === true ? "selected" : ""}>True (صح)</option><option value="false" ${q.answer === false ? "selected" : ""}>False (خطأ)</option></select></div>
+      <div class="t-fill" ${q.type === "fill" ? "" : "hidden"}><input class="qfill ltr" placeholder="Correct answer (alternatives separated by |)" value="${q.type === "fill" ? esc(q.answer) : ""}"></div>
+      <div class="field" style="margin:.6rem 0 0"><input class="qexp" placeholder="شرح الإجابة (اختياري)" value="${esc(q.explain || "")}"></div></div>`;
+  }
+  function examForm(x = {}) {
+    let qs = []; try { qs = JSON.parse(x.questions || "[]"); } catch {}
+    const m = modal(`<h3>${x.id ? "تعديل" : "إضافة"} اختبار</h3><form id="exF">
+      <div class="row"><div class="field"><label>عنوان الاختبار</label><input name="title" value="${esc(x.title || "")}" required></div>
+      <div class="field"><label>الوحدة</label><input name="unit" value="${esc(x.unit || "")}"></div>
+      <div class="field"><label>المدة بالدقائق (0 = مفتوح)</label><input type="number" name="durationMin" value="${x.durationMin ?? 15}" min="0"></div>
+      <div class="field"><label>متاح من باقة</label><select name="minPlan">${planOpts(x.minPlan || 1)}</select></div></div>
+      <h4>الأسئلة</h4><div id="qbox">${(qs.length ? qs : [undefined]).map(qBlock).join("")}</div>
+      <button type="button" class="btn light block" id="addQ"><i class="fa-solid fa-plus"></i> إضافة سؤال</button>
+      <button class="btn block" style="margin-top:.8rem">حفظ الاختبار</button></form>`, { wide: true });
+    const box = $("#qbox", m.el);
+    $("#addQ", m.el).onclick = () => box.insertAdjacentHTML("beforeend", qBlock());
+    box.addEventListener("change", (e) => { if (e.target.classList.contains("qtype")) { const qe = e.target.closest(".qedit"); ["mcq", "tf", "fill"].forEach((t) => ($(".t-" + t, qe).hidden = e.target.value !== t)); } });
+    box.addEventListener("click", (e) => { if (e.target.closest(".qdel")) e.target.closest(".qedit").remove(); });
+    $("#exF", m.el).onsubmit = async (e) => {
+      e.preventDefault(); const f = e.target;
+      try {
+        const questions = $$(".qedit", box).map((qe, i) => {
+          const type = $(".qtype", qe).value, text = $(".qtext", qe).value.trim(), explain = $(".qexp", qe).value.trim();
+          if (!text) throw new Error(`اكتب نص السؤال ${i + 1}`);
+          if (type === "mcq") { const options = $$(".qopt", qe).map((o) => o.value.trim()).filter(Boolean); const c = $(".qans:checked", qe);
+            if (options.length < 2) throw new Error(`السؤال ${i + 1}: أدخل اختيارين على الأقل`); if (!c) throw new Error(`السؤال ${i + 1}: حدد الإجابة الصحيحة`);
+            const all = $$(".qopt", qe).map((o) => o.value.trim()); const ansText = all[Number(c.value)]; if (!ansText) throw new Error(`السؤال ${i + 1}: الإجابة الصحيحة فارغة`);
+            return { type, text, options, answer: options.indexOf(ansText), explain }; }
+          if (type === "tf") return { type, text, answer: $(".qtf", qe).value === "true", explain };
+          const a = $(".qfill", qe).value.trim(); if (!a) throw new Error(`السؤال ${i + 1}: اكتب الإجابة الصحيحة`); return { type, text, answer: a, explain };
+        });
+        if (!questions.length) throw new Error("أضف سؤالًا واحدًا على الأقل");
+        await db.set("exams", { title: f.title.value.trim(), unit: f.unit.value.trim(), durationMin: Number(f.durationMin.value) || 0, minPlan: Number(f.minPlan.value), questions: JSON.stringify(questions) }, x.id);
+        S.exams = await db.list("exams"); renderExams(); renderOverview(); m.close(); toast("تم حفظ الاختبار");
+      } catch (err) { toast(err.message, "err"); }
+    };
+  }
+
+  // ================= النتائج
+  function renderResults() {
+    const name = (id) => S.profiles.find((p) => p.id === id)?.name || "—";
+    const rs = [...S.results].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    $("#resTable").innerHTML = `<tr><th>الطالب</th><th>الاختبار</th><th>الدرجة</th><th>النسبة</th><th>التاريخ</th></tr>` + (rs.length ? rs.map((r) => { const p = Math.round(r.score / r.total * 100);
+      return `<tr><td>${esc(name(r.studentId))}</td><td>${esc(r.examTitle)}</td><td>${r.score}/${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("") : `<tr><td colspan="5" class="muted" style="text-align:center">لا توجد نتائج</td></tr>`);
+  }
+
+  await loadAll();
+  renderOverview(); renderStudents(); ["lessons", "notes", "live"].forEach(renderList); renderExams(); renderResults();
+  tabs();
+</script>
+</body>
+</html>

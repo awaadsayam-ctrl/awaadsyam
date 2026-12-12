@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة ولي الأمر | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main class="app wrap">
+  <section data-panel="kids"><h1 id="hello"></h1><div id="kids"></div></section>
+  <section data-panel="code">
+    <div class="section-title"><h2>كود ولي الأمر</h2></div>
+    <div class="card" style="max-width:620px">
+      <p>أعطِ هذا الكود لابنك، ويكتبه في صفحة <b>"حسابي"</b> داخل حسابه، فتظهر لك كل بياناته هنا.</p>
+      <div style="display:flex;gap:.5rem"><input id="code" class="ltr" readonly><button class="btn" id="copy">نسخ</button></div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+  import { db } from "./assets/js/db.js";
+  import { $, esc, toast, header, tabs, guard, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
+
+  const { user, profile } = await guard("parent");
+  header(user, "parent", [["متابعة الأبناء", "kids"], ["كود ولي الأمر", "code"]]);
+  $("#hello").textContent = `أهلًا ${profile.name.split(" ")[0]}`;
+  $("#code").value = user.id;
+  $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(user.id); toast("تم نسخ الكود"); } catch { $("#code").select(); } };
+
+  const [kids, lessons, allProgress, allResults] = await Promise.all([
+    db.list("profiles", { parentId: user.id }), db.list("lessons"),
+    db.list("progress", { parentId: user.id }), db.list("results", { parentId: user.id }),
+  ]);
+
+  if (!kids.length) {
+    $("#kids").innerHTML = `<div class="empty"><i class="fa-solid fa-link fa-2x gold"></i><h3 style="margin-top:.6rem">لم يتم ربط أي طالب بعد</h3>
+      <p>انسخ <b>كود ولي الأمر</b> وأرسله لابنك ليكتبه في حسابه.</p><button class="btn" onclick="document.querySelector('[data-tab=code]').click()">عرض الكود</button></div>`;
+  } else {
+    const subs = await Promise.all(kids.map((k) => db.get("subscriptions", k.id)));
+    const week = Date.now() - 7 * 864e5;
+    $("#kids").innerHTML = kids.map((k, i) => {
+      const prog = allProgress.filter((p) => p.studentId === k.id);
+      const res = allResults.filter((r) => r.studentId === k.id).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const sub = subs[i], lvl = planLevel(sub);
+      const pct = lessons.length ? Math.round(prog.length / lessons.length * 100) : 0;
+      const avg = res.length ? Math.round(res.reduce((s, r) => s + r.score / r.total, 0) / res.length * 100) : null;
+      const wk = prog.filter((p) => new Date(p.watchedAt) > week).length;
+      const last = [...prog.map((p) => p.watchedAt), ...res.map((r) => r.createdAt)].sort().pop();
+      const idle = !last || new Date(last) < Date.now() - 3 * 864e5;
+      return `<div class="card" style="margin-bottom:1.5rem">
+        <div class="section-title" style="margin-top:0"><h2><i class="fa-solid fa-user-graduate gold"></i> ${esc(k.name)} <small class="muted">${esc(k.grade || "")}</small></h2>
+          <span class="pill ${lvl ? "ok" : "no"}">${lvl ? `باقة ${planName(lvl)} • متبقي ${daysLeft(sub)} يوم` : "الاشتراك غير مفعّل"}</span></div>
+        ${idle ? `<div class="explain" style="background:#fde8e8;margin-bottom:1rem">⚠️ لم يسجّل ${esc(k.name.split(" ")[0])} أي نشاط منذ ${last ? fmtDate(last) : "التسجيل"}.</div>` : ""}
+        <div class="stats">
+          <div class="stat dark"><b>${pct}%</b><span>نسبة الإنجاز</span><div class="bar" style="margin-top:.5rem;background:#26335c"><i style="width:${pct}%"></i></div></div>
+          <div class="stat"><b>${prog.length}/${lessons.length}</b><span>دروس مكتملة</span></div>
+          <div class="stat"><b>${wk}</b><span>دروس هذا الأسبوع</span></div>
+          <div class="stat"><b>${avg !== null ? avg + "%" : "—"}</b><span>متوسط الدرجات</span></div>
+        </div>
+        <h3>آخر نتائج الاختبارات</h3>
+        ${res.length ? `<div class="table-wrap"><table><tr><th>الاختبار</th><th>الدرجة</th><th>النسبة</th><th>التاريخ</th></tr>${res.slice(0, 8).map((r) => { const p = Math.round(r.score / r.total * 100); return `<tr><td>${esc(r.examTitle)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("")}</table></div>` : `<p class="muted">لا توجد نتائج بعد</p>`}
+      </div>`;
+    }).join("");
+  }
+  tabs();
+</script>
+</body>
+</html>

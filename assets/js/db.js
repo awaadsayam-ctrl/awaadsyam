@@ -1,0 +1,180 @@
+// طبقة البيانات: Firebase عند وجود الإعدادات، ووضع تجريبي (localStorage) عند غيابها
+import { firebaseConfig, TEACHER_EMAILS } from "./config.js";
+
+const FB_VER = "10.12.2";
+export const DEMO = !firebaseConfig.apiKey || !firebaseConfig.projectId;
+const teacherEmails = TEACHER_EMAILS.map((e) => e.trim().toLowerCase()).concat(DEMO ? ["teacher@demo.com"] : []);
+export const isTeacherEmail = (email) => !!email && teacherEmails.includes(email.toLowerCase());
+
+// ---------------------------------------------------------------- Firebase
+let fb = null;
+async function firebase() {
+  if (fb) return fb;
+  const base = `https://www.gstatic.com/firebasejs/${FB_VER}/`;
+  const [appM, authM, fsM] = await Promise.all([
+    import(base + "firebase-app.js"),
+    import(base + "firebase-auth.js"),
+    import(base + "firebase-firestore.js"),
+  ]);
+  const app = appM.initializeApp(firebaseConfig);
+  const auth = authM.getAuth(app);
+  const store = fsM.getFirestore(app);
+  const ready = new Promise((res) => { const off = authM.onAuthStateChanged(auth, (u) => { off(); res(u); }); });
+  fb = { authM, fsM, auth, store, ready };
+  return fb;
+}
+const fbUser = (u) => (u ? { id: u.uid, email: u.email, name: u.displayName || "" } : null);
+const fbErr = (e) => {
+  const m = {
+    "auth/invalid-credential": "البريد أو كلمة المرور غير صحيحة",
+    "auth/wrong-password": "البريد أو كلمة المرور غير صحيحة",
+    "auth/user-not-found": "لا يوجد حساب بهذا البريد",
+    "auth/email-already-in-use": "هذا البريد مسجّل بالفعل",
+    "auth/weak-password": "كلمة المرور يجب ألا تقل عن 6 أحرف",
+    "auth/invalid-email": "صيغة البريد غير صحيحة",
+    "auth/too-many-requests": "محاولات كثيرة، حاول بعد قليل",
+    "permission-denied": "ليس لديك صلاحية لهذه العملية",
+  };
+  return new Error(m[e.code] || e.message);
+};
+
+// ---------------------------------------------------------------- Demo
+const KEY = "awad_demo_v1";
+const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+function seed() {
+  const now = Date.now(), day = 864e5;
+  const iso = (d) => new Date(now + d).toISOString();
+  const users = [
+    { id: "t1", email: "teacher@demo.com", password: "123456", name: "مستر عواد صيام" },
+    { id: "s1", email: "student@demo.com", password: "123456", name: "أحمد محمد" },
+    { id: "p1", email: "parent@demo.com", password: "123456", name: "محمد علي" },
+  ];
+  const lessons = [
+    ["Unit 1", 1, "Present Simple vs Present Continuous", 1],
+    ["Unit 1", 2, "Vocabulary: Daily Routines", 1],
+    ["Unit 1", 3, "Reading Skills: Skimming & Scanning", 2],
+    ["Unit 2", 1, "Present Perfect", 1],
+    ["Unit 2", 2, "Present Perfect vs Past Simple", 2],
+    ["Unit 2", 3, "Writing: An Informal Email", 3],
+  ].map(([unit, order, title, minPlan], i) => ({ id: "l" + (i + 1), unit, order, title, minPlan, duration: "15 دقيقة", description: "شرح مبسّط مع أمثلة وتدريبات.", videoUrl: "https://www.youtube.com/watch?v=ysz5S6PUM-U" }));
+  const questions = [
+    { type: "mcq", text: "She ___ to school every day.", options: ["go", "goes", "going", "gone"], answer: 1, explain: "مع he/she/it نضيف s للفعل في المضارع البسيط." },
+    { type: "mcq", text: "Look! It ___ now.", options: ["rains", "rain", "is raining", "rained"], answer: 2, explain: "Look و now تدلان على المضارع المستمر." },
+    { type: "tf", text: "\"I am knowing the answer\" is correct.", answer: false, explain: "الفعل know لا يأتي في صيغة الاستمرار." },
+    { type: "fill", text: "They ___ (play) football at the moment.", answer: "are playing", explain: "at the moment = مضارع مستمر." },
+  ];
+  return {
+    users,
+    session: null,
+    profiles: [
+      { id: "s1", name: "أحمد محمد", phone: "0500000001", role: "student", grade: "الأول الثانوي", parentId: "p1", createdAt: iso(-20 * day) },
+      { id: "p1", name: "محمد علي", phone: "0500000002", role: "parent", createdAt: iso(-20 * day) },
+    ],
+    subscriptions: [{ id: "s1", plan: 2, expiresAt: iso(25 * day), updatedAt: iso(-5 * day) }],
+    lessons,
+    exams: [
+      { id: "e1", title: "اختبار الوحدة الأولى", unit: "Unit 1", minPlan: 1, durationMin: 10, questions: JSON.stringify(questions) },
+      { id: "e2", title: "اختبار شامل تجريبي", unit: "شامل", minPlan: 2, durationMin: 20, questions: JSON.stringify(questions.slice(0, 3)) },
+    ],
+    notes: [
+      { id: "n1", title: "ملخص Unit 1", unit: "Unit 1", minPlan: 2, fileUrl: "" },
+      { id: "n2", title: "قائمة كلمات Unit 2", unit: "Unit 2", minPlan: 2, fileUrl: "" },
+    ],
+    live: [
+      { id: "v1", title: "حصة المراجعة الليلية", startsAt: iso(2 * day), link: "https://meet.google.com/", recordingUrl: "", minPlan: 2 },
+      { id: "v2", title: "حل أسئلة Unit 1", startsAt: iso(-3 * day), link: "", recordingUrl: "https://www.youtube.com/watch?v=ysz5S6PUM-U", minPlan: 2 },
+    ],
+    progress: [
+      { id: "s1_l1", studentId: "s1", parentId: "p1", lessonId: "l1", watchedAt: iso(-4 * day) },
+      { id: "s1_l2", studentId: "s1", parentId: "p1", lessonId: "l2", watchedAt: iso(-2 * day) },
+    ],
+    results: [{ id: "r1", studentId: "s1", parentId: "p1", examId: "e1", examTitle: "اختبار الوحدة الأولى", score: 3, total: 4, answers: "[]", createdAt: iso(-1 * day) }],
+  };
+}
+const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) return d; } catch {} const d = seed(); save(d); return d; };
+const save = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
+const pub = (u) => ({ id: u.id, email: u.email, name: u.name });
+
+// ---------------------------------------------------------------- API
+export const db = {
+  async me() {
+    if (DEMO) { const d = load(); const u = d.users.find((x) => x.id === d.session); return delay(u ? pub(u) : null); }
+    const f = await firebase(); await f.ready; return fbUser(f.auth.currentUser);
+  },
+  async login(email, password) {
+    email = email.trim().toLowerCase();
+    if (DEMO) {
+      const d = load(); const u = d.users.find((x) => x.email === email && x.password === password);
+      if (!u) throw new Error("البريد أو كلمة المرور غير صحيحة");
+      d.session = u.id; save(d); return pub(u);
+    }
+    const f = await firebase();
+    try { const c = await f.authM.signInWithEmailAndPassword(f.auth, email, password); return fbUser(c.user); } catch (e) { throw fbErr(e); }
+  },
+  async register(name, email, password) {
+    email = email.trim().toLowerCase();
+    if (DEMO) {
+      const d = load();
+      if (d.users.some((x) => x.email === email)) throw new Error("هذا البريد مسجّل بالفعل");
+      if (password.length < 6) throw new Error("كلمة المرور يجب ألا تقل عن 6 أحرف");
+      const u = { id: uid(), email, password, name }; d.users.push(u); d.session = u.id; save(d); return pub(u);
+    }
+    const f = await firebase();
+    try {
+      const c = await f.authM.createUserWithEmailAndPassword(f.auth, email, password);
+      await f.authM.updateProfile(c.user, { displayName: name });
+      return { ...fbUser(c.user), name };
+    } catch (e) { throw fbErr(e); }
+  },
+  async resetPassword(email) {
+    if (DEMO) throw new Error("استعادة كلمة المرور تعمل بعد ربط Firebase");
+    const f = await firebase();
+    try { await f.authM.sendPasswordResetEmail(f.auth, email.trim()); } catch (e) { throw fbErr(e); }
+  },
+  async logout() {
+    if (DEMO) { const d = load(); d.session = null; save(d); return; }
+    const f = await firebase(); await f.authM.signOut(f.auth);
+  },
+
+  // where: { field: value } — مساواة فقط
+  async list(col, where = {}) {
+    if (DEMO) { const d = load(); return delay((d[col] || []).filter((x) => Object.entries(where).every(([k, v]) => x[k] === v))); }
+    const f = await firebase(); const { collection, query, where: w, getDocs } = f.fsM;
+    try {
+      const q = query(collection(f.store, col), ...Object.entries(where).map(([k, v]) => w(k, "==", v)));
+      const snap = await getDocs(q); return snap.docs.map((s) => ({ id: s.id, ...s.data() }));
+    } catch (e) { throw fbErr(e); }
+  },
+  async get(col, id) {
+    if (DEMO) { const d = load(); return delay((d[col] || []).find((x) => x.id === id) || null); }
+    const f = await firebase(); const { doc, getDoc } = f.fsM;
+    try { const s = await getDoc(doc(f.store, col, id)); return s.exists() ? { id: s.id, ...s.data() } : null; }
+    catch (e) { if (e.code === "permission-denied") return null; throw fbErr(e); }
+  },
+  // id اختياري؛ إن وُجد يُكتب المستند بهذا المعرّف (استبدال كامل)
+  async set(col, data, id) {
+    const clean = Object.fromEntries(Object.entries(data).filter(([k, v]) => k !== "id" && v !== undefined));
+    if (DEMO) {
+      const d = load(); d[col] = d[col] || []; id = id || uid();
+      const i = d[col].findIndex((x) => x.id === id); const doc = { id, ...clean };
+      if (i >= 0) d[col][i] = doc; else d[col].push(doc); save(d); return delay(doc);
+    }
+    const f = await firebase(); const { doc, setDoc, addDoc, collection } = f.fsM;
+    try {
+      if (id) { await setDoc(doc(f.store, col, id), clean); return { id, ...clean }; }
+      const r = await addDoc(collection(f.store, col), clean); return { id: r.id, ...clean };
+    } catch (e) { throw fbErr(e); }
+  },
+  async update(col, id, data) {
+    if (DEMO) { const d = load(); const x = (d[col] || []).find((y) => y.id === id); if (x) Object.assign(x, data); save(d); return delay(x); }
+    const f = await firebase(); const { doc, updateDoc } = f.fsM;
+    try { await updateDoc(doc(f.store, col, id), data); } catch (e) { throw fbErr(e); }
+  },
+  async remove(col, id) {
+    if (DEMO) { const d = load(); d[col] = (d[col] || []).filter((x) => x.id !== id); save(d); return delay(); }
+    const f = await firebase(); const { doc, deleteDoc } = f.fsM;
+    try { await deleteDoc(doc(f.store, col, id)); } catch (e) { throw fbErr(e); }
+  },
+  resetDemo() { localStorage.removeItem(KEY); },
+};

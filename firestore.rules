@@ -1,0 +1,53 @@
+rules_version = '2';
+// قواعد حماية قاعدة بيانات منصة عواد صيام
+// انسخ هذا الملف كاملًا في: Firebase Console ← Firestore Database ← Rules ← Publish
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // بريد المعلم (ومساعديه) — يجب أن يطابق TEACHER_EMAILS في assets/js/config.js
+    function isTeacher() {
+      return request.auth != null && request.auth.token.email in ['awaadsayam@gmail.com'];
+    }
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isParentOf(studentId) {
+      return signedIn() && get(/databases/$(database)/documents/profiles/$(studentId)).data.get('parentId', '') == me();
+    }
+
+    // الملف الشخصي: صاحبه + ولي أمره + المعلم
+    match /profiles/{uid} {
+      allow read: if isTeacher() || (signedIn() && (uid == me() || resource.data.get('parentId', '') == me()));
+      allow create: if signedIn() && uid == me() && request.resource.data.role in ['student', 'parent'];
+      allow update: if isTeacher() || (signedIn() && uid == me() && request.resource.data.role == resource.data.role);
+      allow delete: if isTeacher();
+    }
+
+    // الاشتراكات: يكتبها المعلم فقط، ويقرأها الطالب وولي أمره
+    match /subscriptions/{studentId} {
+      allow read: if isTeacher() || (signedIn() && studentId == me()) || isParentOf(studentId);
+      allow write: if isTeacher();
+    }
+
+    // المحتوى: يقرأه أي مستخدم مسجّل، ويكتبه المعلم فقط
+    match /lessons/{id} { allow read: if signedIn(); allow write: if isTeacher(); }
+    match /exams/{id}   { allow read: if signedIn(); allow write: if isTeacher(); }
+    match /notes/{id}   { allow read: if signedIn(); allow write: if isTeacher(); }
+    match /live/{id}    { allow read: if signedIn(); allow write: if isTeacher(); }
+
+    // تقدّم الطالب ونتائجه
+    match /progress/{id} {
+      allow read: if isTeacher() || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
+      allow create: if signedIn() && request.resource.data.studentId == me();
+      allow update: if signedIn() && resource.data.studentId == me() && request.resource.data.studentId == me();
+      allow delete: if isTeacher();
+    }
+    match /results/{id} {
+      allow read: if isTeacher() || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
+      allow create: if signedIn() && request.resource.data.studentId == me();
+      // الطالب يغيّر فقط ولي الأمر المرتبط بالنتيجة (لا يمكنه تعديل الدرجة)
+      allow update: if signedIn() && resource.data.studentId == me()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['parentId']);
+      allow delete: if isTeacher();
+    }
+  }
+}

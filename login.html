@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>دخول المنصة | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="auth">
+  <div class="side">
+    <div>
+      <a href="index.html"><img src="assets/img/emblem.png" alt="عواد صيام"></a>
+      <h1>أهلًا بيك في منصتك</h1>
+      <p style="color:#cfd6ea">ادخل تابع دروسك واختباراتك، أو تابع ابنك لو إنت ولي أمر.</p>
+    </div>
+  </div>
+  <div class="form">
+    <div class="box">
+      <div class="seg" id="seg"><button data-v="login" class="on">تسجيل الدخول</button><button data-v="register">حساب جديد</button></div>
+
+      <form id="loginForm">
+        <div class="field"><label>البريد الإلكتروني</label><input type="email" name="email" class="ltr" required autocomplete="email"></div>
+        <div class="field"><label>كلمة المرور</label><input type="password" name="password" class="ltr" required autocomplete="current-password"></div>
+        <button class="btn block" type="submit">دخول</button>
+        <p style="text-align:center;margin-top:.8rem"><a href="#" id="forgot" class="muted">نسيت كلمة المرور؟</a></p>
+      </form>
+
+      <form id="regForm" hidden>
+        <div class="field"><label>أنا</label>
+          <div class="seg" id="roleSeg" style="margin:0"><button type="button" data-v="student" class="on">طالب</button><button type="button" data-v="parent">ولي أمر</button></div>
+        </div>
+        <div class="field acc"><label>الاسم بالكامل</label><input name="name" required></div>
+        <div class="field"><label>رقم الجوال</label><input name="phone" class="ltr" required inputmode="tel"></div>
+        <div class="field" id="gradeField"><label>المرحلة الدراسية</label><select name="grade" id="gradeSel"></select></div>
+        <div class="field acc"><label>البريد الإلكتروني</label><input type="email" name="email" class="ltr" required autocomplete="email"></div>
+        <div class="field acc"><label>كلمة المرور (6 أحرف على الأقل)</label><input type="password" name="password" class="ltr" minlength="6" required autocomplete="new-password"></div>
+        <button class="btn block" type="submit" id="regBtn">إنشاء الحساب</button>
+      </form>
+
+      <div id="demoBox" class="demo-accounts" hidden>
+        <b>وضع تجريبي:</b> جرّب المنصة بأحد الحسابات (كلمة المرور 123456):<br>
+        <button class="btn sm navy" data-e="student@demo.com">طالب</button>
+        <button class="btn sm navy" data-e="parent@demo.com">ولي أمر</button>
+        <button class="btn sm navy" data-e="teacher@demo.com">المعلم</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+  import { db, DEMO, isTeacherEmail } from "./assets/js/db.js";
+  import { GRADES } from "./assets/js/config.js";
+  import { $, $$, toast } from "./assets/js/ui.js";
+
+  let role = "student", completing = false;
+  $("#gradeSel").innerHTML = GRADES.map((g) => `<option>${g}</option>`).join("");
+  const view = (v) => { $$("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); $("#loginForm").hidden = v !== "login"; $("#regForm").hidden = v !== "register"; };
+  $$("#seg button").forEach((b) => (b.onclick = () => view(b.dataset.v)));
+  $$("#roleSeg button").forEach((b) => (b.onclick = () => { role = b.dataset.v; $$("#roleSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("#gradeField").hidden = role !== "student"; }));
+  if (location.hash === "#register") view("register");
+
+  async function route(user) {
+    if (isTeacherEmail(user.email)) return (location.href = "teacher.html");
+    const p = await db.get("profiles", user.id);
+    if (p) return (location.href = p.role + ".html");
+    // حساب بدون ملف شخصي: إكمال البيانات
+    completing = true; view("register"); $("#seg").hidden = true;
+    $$("#regForm .acc").forEach((x) => { x.hidden = true; x.querySelector("input").required = false; });
+    $("#regBtn").textContent = "إكمال البيانات";
+    toast("أكمل بياناتك للمتابعة");
+  }
+
+  const busy = (form, on) => { const b = form.querySelector("[type=submit]"); b.disabled = on; };
+
+  $("#loginForm").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; busy(f, true);
+    try { await route(await db.login(f.email.value, f.password.value)); }
+    catch (err) { toast(err.message, "err"); } finally { busy(f, false); }
+  };
+
+  $("#regForm").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target; busy(f, true);
+    try {
+      let user;
+      if (completing) user = await db.me();
+      else {
+        if (isTeacherEmail(f.email.value)) throw new Error("هذا البريد مخصص للمعلم، استخدم تسجيل الدخول");
+        user = await db.register(f.name.value.trim(), f.email.value, f.password.value);
+      }
+      const profile = { name: (f.name.value.trim() || user.name), phone: f.phone.value.trim(), role, createdAt: new Date().toISOString() };
+      if (role === "student") profile.grade = f.grade.value;
+      await db.set("profiles", profile, user.id);
+      location.href = role + ".html";
+    } catch (err) { toast(err.message, "err"); busy(f, false); }
+  };
+
+  $("#forgot").onclick = async (e) => {
+    e.preventDefault(); const email = $("#loginForm").email.value;
+    if (!email) return toast("اكتب بريدك الإلكتروني أولًا", "err");
+    try { await db.resetPassword(email); toast("تم إرسال رابط استعادة كلمة المرور لبريدك"); } catch (err) { toast(err.message, "err"); }
+  };
+
+  if (DEMO) {
+    $("#demoBox").hidden = false;
+    $$("#demoBox button").forEach((b) => (b.onclick = async () => { try { await route(await db.login(b.dataset.e, "123456")); } catch (err) { toast(err.message, "err"); } }));
+  }
+  if (location.hash === "#complete") { const u = await db.me(); if (u) route(u); }
+</script>
+</body>
+</html>

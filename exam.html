@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>اختبار | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main class="app wrap" style="max-width:820px">
+  <a href="student.html#exams" class="muted">← رجوع للاختبارات</a>
+  <div class="section-title"><h2 id="title">…</h2><span class="timer" id="timer" hidden></span></div>
+  <div id="intro"></div>
+  <form id="qs" hidden></form>
+  <div id="result"></div>
+</main>
+
+<script type="module">
+  import { db } from "./assets/js/db.js";
+  import { $, $$, esc, toast, header, guard, planLevel, planName, hardenPage } from "./assets/js/ui.js";
+
+  const { user, profile } = await guard("student");
+  header(user, "student", []);
+  hardenPage();
+  const id = new URLSearchParams(location.search).get("id");
+  const [exam, sub] = await Promise.all([db.get("exams", id), db.get("subscriptions", user.id)]);
+  if (!exam) { $("#title").textContent = "الاختبار غير موجود"; throw 0; }
+  $("#title").textContent = exam.title;
+  if (planLevel(sub) < Number(exam.minPlan || 1)) { $("#intro").innerHTML = `<div class="empty">هذا الاختبار متاح لباقة ${planName(exam.minPlan)} وما فوق.</div>`; throw 0; }
+
+  let Q = []; try { Q = JSON.parse(exam.questions || "[]"); } catch {}
+  const norm = (s) => String(s ?? "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]$/, "");
+  $("#intro").innerHTML = `<div class="card"><p>عدد الأسئلة: <b>${Q.length}</b> • المدة: <b>${exam.durationMin || "مفتوحة"}${exam.durationMin ? " دقيقة" : ""}</b></p>
+    <p class="muted">بمجرد الضغط على "ابدأ" يبدأ الوقت، وعند انتهائه يُسلَّم الاختبار تلقائيًا.</p><button class="btn" id="start">ابدأ الاختبار</button></div>`;
+
+  let timer;
+  $("#start").onclick = () => {
+    $("#intro").hidden = true; $("#qs").hidden = false;
+    $("#qs").innerHTML = Q.map((q, i) => {
+      let body = "";
+      if (q.type === "mcq") body = `<div class="opts">${q.options.map((o, j) => `<label class="opt"><input type="radio" name="q${i}" value="${j}"> ${esc(o)}</label>`).join("")}</div>`;
+      else if (q.type === "tf") body = `<div class="opts"><label class="opt"><input type="radio" name="q${i}" value="true"> True</label><label class="opt"><input type="radio" name="q${i}" value="false"> False</label></div>`;
+      else body = `<input name="q${i}" class="ltr" autocomplete="off" placeholder="Type your answer">`;
+      return `<div class="q" data-i="${i}"><span class="num">سؤال ${i + 1}</span><h4>${esc(q.text)}</h4>${body}<div class="fb"></div></div>`;
+    }).join("") + `<button class="btn block" type="submit">تسليم الاختبار</button>`;
+    if (exam.durationMin) {
+      let left = exam.durationMin * 60; const t = $("#timer"); t.hidden = false;
+      const tick = () => { t.textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`; if (left-- <= 0) { clearInterval(timer); toast("انتهى الوقت! تم تسليم الاختبار"); submit(); } };
+      tick(); timer = setInterval(tick, 1000);
+    }
+  };
+
+  let sent = false;
+  async function submit() {
+    if (sent) return; sent = true; clearInterval(timer); $("#timer").hidden = true;
+    const f = $("#qs"); let score = 0; const answers = [];
+    Q.forEach((q, i) => {
+      const box = $(`.q[data-i="${i}"]`); let val, ok = false;
+      if (q.type === "fill") { val = f[`q${i}`].value; ok = String(q.answer).split("|").some((a) => norm(a) === norm(val)); }
+      else { const c = $(`input[name=q${i}]:checked`, f); val = c ? c.value : null; ok = q.type === "tf" ? val === String(q.answer) : Number(val) === Number(q.answer) && val !== null; }
+      if (ok) score++; answers.push({ v: val, ok });
+      $$("input", box).forEach((x) => (x.disabled = true));
+      if (q.type !== "fill") $$(".opt", box).forEach((o) => { const v = $("input", o).value; const right = q.type === "tf" ? v === String(q.answer) : Number(v) === Number(q.answer); if (right) o.classList.add("right"); else if ($("input", o).checked) o.classList.add("wrong"); });
+      $(".fb", box).innerHTML = `<div class="explain">${ok ? "✅ إجابة صحيحة" : "❌ إجابة خاطئة" + (q.type === "fill" ? ` — الصحيح: <b class="ltr" style="display:inline-block">${esc(String(q.answer).split("|")[0])}</b>` : "")}${q.explain ? "<br>" + esc(q.explain) : ""}</div>`;
+    });
+    $("#qs [type=submit]").remove();
+    const pct = Q.length ? Math.round(score / Q.length * 100) : 0;
+    $("#result").innerHTML = `<div class="card" style="text-align:center;margin-top:1rem"><h2>نتيجتك: <span class="gold">${score} / ${Q.length}</span> (${pct}%)</h2>
+      <p class="muted">${pct >= 85 ? "ممتاز! استمر 🌟" : pct >= 50 ? "كويس، راجع الأسئلة الغلط وحاول تاني 💪" : "محتاج تراجع الدرس تاني وبعدين حاول 📚"}</p>
+      <a class="btn" href="student.html#exams">رجوع للاختبارات</a></div>`;
+    $("#result").scrollIntoView({ behavior: "smooth" });
+    try {
+      await db.set("results", { studentId: user.id, parentId: profile.parentId || "", examId: exam.id, examTitle: exam.title, score, total: Q.length, answers: JSON.stringify(answers), createdAt: new Date().toISOString() });
+    } catch (err) { toast("تعذّر حفظ النتيجة: " + err.message, "err"); }
+  }
+  $("#qs").onsubmit = (e) => { e.preventDefault(); submit(); };
+  window.addEventListener("beforeunload", (e) => { if (!$("#qs").hidden && !sent) { e.preventDefault(); e.returnValue = ""; } });
+</script>
+</body>
+</html>

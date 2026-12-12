@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة الطالب | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<main class="app wrap">
+  <section data-panel="home">
+    <h1 id="hello"></h1>
+    <div id="subBox"></div>
+    <div class="stats" id="stats"></div>
+    <div class="section-title"><h2>درسك التالي</h2></div><div id="nextLesson"></div>
+    <div class="section-title"><h2>اللايف القادم</h2></div><div id="nextLive"></div>
+  </section>
+  <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><span class="muted" id="lessonCount"></span></div><div id="lessonList"></div></section>
+  <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2></div><div id="examList"></div>
+    <div class="section-title"><h2>نتائجي</h2></div><div id="resultList"></div></section>
+  <section data-panel="notes"><div class="section-title"><h2>المذكرات والملخصات</h2></div><div id="noteList"></div></section>
+  <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2></div><div id="liveList"></div></section>
+  <section data-panel="account">
+    <div class="section-title"><h2>حسابي</h2></div>
+    <div class="grid">
+      <div class="card" id="accInfo"></div>
+      <div class="card">
+        <h3><i class="fa-solid fa-user-group gold"></i> ربط حساب ولي الأمر</h3>
+        <p class="muted">اطلب من ولي أمرك "كود ولي الأمر" الظاهر في حسابه، واكتبه هنا.</p>
+        <div id="parentState"></div>
+        <form id="linkForm"><div class="field"><input name="code" class="ltr" placeholder="كود ولي الأمر" required></div><button class="btn block">ربط</button></form>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+  import { db } from "./assets/js/db.js";
+  import { PLANS, WHATSAPP } from "./assets/js/config.js";
+  import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
+
+  const { user, profile } = await guard("student");
+  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["حسابي", "account"]]);
+  hardenPage();
+
+  const [sub, lessons, exams, notes, live, progress, results] = await Promise.all([
+    db.get("subscriptions", user.id), db.list("lessons"), db.list("exams"), db.list("notes"), db.list("live"),
+    db.list("progress", { studentId: user.id }), db.list("results", { studentId: user.id }),
+  ]);
+  const level = planLevel(sub);
+  const mark = `${profile.name} • ${profile.phone}`;
+  const done = new Set(progress.map((p) => p.lessonId));
+  lessons.sort((a, b) => (a.unit || "").localeCompare(b.unit || "", "en", { numeric: true }) || (a.order || 0) - (b.order || 0));
+  const can = (x) => level >= Number(x.minPlan || 1);
+
+  // ---------------- الرئيسية
+  $("#hello").innerHTML = `أهلًا يا ${esc(profile.name.split(" ")[0])} 👋`;
+  const subscribeLink = WHATSAPP ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("أريد تفعيل اشتراكي - " + profile.name + " - " + user.email)}">تواصل للاشتراك</a>` : "";
+  $("#subBox").innerHTML = level
+    ? `<div class="card" style="margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem"><div>باقتك: <b class="gold">${planName(level)}</b> • متبقي <b>${daysLeft(sub)}</b> يوم <span class="muted">(حتى ${fmtDate(sub.expiresAt)})</span></div>${daysLeft(sub) <= 5 ? subscribeLink : ""}</div>`
+    : `<div class="card" style="margin-bottom:1.2rem;background:var(--gold2)"><b>اشتراكك غير مفعّل.</b> تواصل مع المستر لتفعيل الباقة المناسبة، وبعدها هتفتح لك الدروس. ${subscribeLink}</div>`;
+  const avg = results.length ? Math.round(results.reduce((s, r) => s + r.score / r.total, 0) / results.length * 100) : 0;
+  const pct = lessons.length ? Math.round(done.size / lessons.length * 100) : 0;
+  $("#stats").innerHTML = `
+    <div class="stat dark"><b>${pct}%</b><span>نسبة الإنجاز</span><div class="bar" style="margin-top:.5rem;background:#26335c"><i style="width:${pct}%"></i></div></div>
+    <div class="stat"><b>${done.size}/${lessons.length}</b><span>دروس مكتملة</span></div>
+    <div class="stat"><b>${results.length}</b><span>اختبارات أدّيتها</span></div>
+    <div class="stat"><b>${results.length ? avg + "%" : "—"}</b><span>متوسط درجاتك</span></div>`;
+  const next = lessons.find((l) => !done.has(l.id) && can(l));
+  $("#nextLesson").innerHTML = next ? lessonItem(next) : `<div class="empty">${!lessons.length ? "لا توجد دروس بعد" : !level ? "فعّل اشتراكك لتبدأ الدروس" : "خلّصت كل الدروس المتاحة لك 🎉"}</div>`;
+  const upcoming = live.filter((v) => new Date(v.startsAt) > new Date(Date.now() - 2 * 36e5)).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  $("#nextLive").innerHTML = upcoming[0] ? liveItem(upcoming[0]) : `<div class="empty">لا توجد حصص لايف مجدولة</div>`;
+
+  // ---------------- الدروس
+  function lessonItem(l) {
+    const ok = can(l), d = done.has(l.id);
+    return `<div class="item ${d ? "done" : ""} ${ok ? "" : "locked"}">
+      <div class="ic"><i class="fa-solid ${d ? "fa-check" : ok ? "fa-play" : "fa-lock"}"></i></div>
+      <div class="tx"><h4 class="ltr" style="text-align:right">${esc(l.title)}</h4><small>${esc(l.unit || "")} ${l.duration ? "• " + esc(l.duration) : ""}</small></div>
+      ${ok ? `<button class="btn sm ${d ? "light" : ""}" data-lesson="${l.id}">${d ? "إعادة المشاهدة" : "شاهد"}</button>` : lockedBadge(l.minPlan)}</div>`;
+  }
+  function renderLessons() {
+    $("#lessonCount").textContent = `${done.size} من ${lessons.length} مكتملة`;
+    const g = groupBy(lessons, "unit");
+    $("#lessonList").innerHTML = lessons.length ? Object.entries(g).map(([u, ls]) => `<h3 class="unit-title ltr" style="justify-content:flex-start;direction:rtl">${esc(u)}</h3>${ls.map(lessonItem).join("")}`).join("") : `<div class="empty">لا توجد دروس بعد</div>`;
+  }
+  renderLessons();
+
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-lesson]"); if (!b) return;
+    const l = lessons.find((x) => x.id === b.dataset.lesson); if (!l || !can(l)) return;
+    const m = modal(`<h3 class="ltr" style="text-align:right">${esc(l.title)}</h3>${protectedViewer(l.videoUrl, mark)}
+      ${l.description ? `<p class="muted" style="margin-top:.8rem">${esc(l.description)}</p>` : ""}
+      <button class="btn block" id="markDone" style="margin-top:1rem" ${done.has(l.id) ? "disabled" : ""}>${done.has(l.id) ? "✓ تم إنهاء الدرس" : "أنهيت الدرس"}</button>`, { wide: true, onClose: () => stop() });
+    const stop = animateWatermark(m.el);
+    $("#markDone", m.el).onclick = async (ev) => {
+      ev.target.disabled = true;
+      try {
+        await db.set("progress", { studentId: user.id, parentId: profile.parentId || "", lessonId: l.id, watchedAt: new Date().toISOString() }, `${user.id}_${l.id}`);
+        done.add(l.id); ev.target.textContent = "✓ تم إنهاء الدرس"; renderLessons(); toast("أحسنت! تم تسجيل الدرس");
+      } catch (err) { ev.target.disabled = false; toast(err.message, "err"); }
+    };
+  });
+
+  // ---------------- الاختبارات
+  const resByExam = groupBy(results, "examId");
+  $("#examList").innerHTML = exams.length ? exams.map((x) => {
+    const ok = can(x), tries = resByExam[x.id] || [], best = tries.length ? Math.max(...tries.map((r) => Math.round(r.score / r.total * 100))) : null;
+    let n = 0; try { n = JSON.parse(x.questions || "[]").length; } catch {}
+    return `<div class="item ${ok ? "" : "locked"}"><div class="ic"><i class="fa-solid ${ok ? "fa-clipboard-check" : "fa-lock"}"></i></div>
+      <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(x.unit || "")} • ${n} سؤال • ${x.durationMin || 0} دقيقة ${best !== null ? `• أفضل نتيجة <b class="gold">${best}%</b>` : ""}</small></div>
+      ${ok ? `<a class="btn sm" href="exam.html?id=${encodeURIComponent(x.id)}">${tries.length ? "إعادة" : "ابدأ"}</a>` : lockedBadge(x.minPlan)}</div>`;
+  }).join("") : `<div class="empty">لا توجد اختبارات بعد</div>`;
+  results.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  $("#resultList").innerHTML = results.length ? `<div class="table-wrap"><table><tr><th>الاختبار</th><th>الدرجة</th><th>النسبة</th><th>التاريخ</th></tr>
+    ${results.map((r) => { const p = Math.round(r.score / r.total * 100); return `<tr><td>${esc(r.examTitle)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("")}</table></div>` : `<div class="empty">لم تؤدِّ أي اختبار بعد</div>`;
+
+  // ---------------- المذكرات
+  $("#noteList").innerHTML = notes.length ? notes.map((n) => `<div class="item ${can(n) ? "" : "locked"}"><div class="ic"><i class="fa-solid ${can(n) ? "fa-file-lines" : "fa-lock"}"></i></div>
+    <div class="tx"><h4>${esc(n.title)}</h4><small>${esc(n.unit || "")}</small></div>
+    ${can(n) ? `<button class="btn sm" data-note="${n.id}">عرض</button>` : lockedBadge(n.minPlan)}</div>`).join("") : `<div class="empty">لا توجد مذكرات بعد</div>`;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-note]"); if (!b) return;
+    const n = notes.find((x) => x.id === b.dataset.note); if (!n || !can(n)) return;
+    const m = modal(`<h3>${esc(n.title)}</h3>${protectedViewer(n.fileUrl, mark, { pdf: true })}`, { wide: true, onClose: () => stop() });
+    const stop = animateWatermark(m.el);
+  });
+
+  // ---------------- اللايف
+  function liveItem(v) {
+    const ok = can(v), start = new Date(v.startsAt), past = start < new Date(Date.now() - 2 * 36e5);
+    const soon = !past && start - new Date() < 30 * 6e4;
+    let act = lockedBadge(v.minPlan);
+    if (ok) act = past ? (v.recordingUrl ? `<button class="btn sm light" data-rec="${v.id}">التسجيل</button>` : `<span class="pill">انتهت</span>`)
+      : v.link ? (soon ? `<a class="btn sm" href="${esc(v.link)}" target="_blank" rel="noopener">ادخل الآن</a>` : `<span class="pill gold">يفتح قبل الموعد بنصف ساعة</span>`) : `<span class="pill">الرابط قريبًا</span>`;
+    return `<div class="item ${ok ? "" : "locked"}"><div class="ic" style="${past ? "" : "background:var(--red);color:#fff"}"><i class="fa-solid fa-tower-broadcast"></i></div>
+      <div class="tx"><h4>${esc(v.title)}</h4><small>${fmtDate(v.startsAt, true)}</small></div>${act}</div>`;
+  }
+  live.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
+  $("#liveList").innerHTML = live.length ? live.map(liveItem).join("") : `<div class="empty">لا توجد حصص لايف بعد</div>`;
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-rec]"); if (!b) return;
+    const v = live.find((x) => x.id === b.dataset.rec); if (!v || !can(v)) return;
+    const m = modal(`<h3>${esc(v.title)}</h3>${protectedViewer(v.recordingUrl, mark)}`, { wide: true, onClose: () => stop() });
+    const stop = animateWatermark(m.el);
+  });
+
+  // ---------------- حسابي
+  $("#accInfo").innerHTML = `<h3><i class="fa-solid fa-id-card gold"></i> بياناتي</h3>
+    <p>الاسم: <b>${esc(profile.name)}</b><br>الجوال: <b class="ltr" style="display:inline-block">${esc(profile.phone)}</b><br>المرحلة: <b>${esc(profile.grade || "—")}</b><br>البريد: <b>${esc(user.email)}</b><br>
+    الباقة: <b class="gold">${planName(level)}</b></p>`;
+  const showParent = () => { $("#parentState").innerHTML = profile.parentId ? `<p class="pill ok" style="margin-bottom:.8rem">✓ حسابك مربوط بولي الأمر</p>` : ""; $("#linkForm button").textContent = profile.parentId ? "تغيير ولي الأمر" : "ربط"; };
+  showParent();
+  $("#linkForm").onsubmit = async (e) => {
+    e.preventDefault(); const code = e.target.code.value.trim(); const btn = e.target.querySelector("button"); btn.disabled = true;
+    try {
+      if (code === user.id) throw new Error("هذا ليس كود ولي الأمر");
+      await db.update("profiles", user.id, { parentId: code });
+      // منح ولي الأمر صلاحية رؤية التقدم والنتائج السابقة
+      await Promise.all([...progress.map((p) => db.update("progress", p.id, { parentId: code })), ...results.map((r) => db.update("results", r.id, { parentId: code }))]);
+      profile.parentId = code; e.target.reset(); showParent(); toast("تم ربط حساب ولي الأمر");
+    } catch (err) { toast(err.message, "err"); } finally { btn.disabled = false; }
+  };
+
+  tabs();
+</script>
+</body>
+</html>
