@@ -1,5 +1,6 @@
 import { db, DEMO, isTeacherEmail } from "./db.js";
 import { PLANS } from "./config.js";
+import { ALL_PERMS } from "./settings.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -21,16 +22,16 @@ export const fmtDate = (iso, time = false) => {
 
 // مستوى الباقة الفعّال (0 = لا يوجد اشتراك ساري)
 export const planLevel = (sub) => (sub && sub.plan && new Date(sub.expiresAt) > new Date() ? Number(sub.plan) : 0);
-export const planName = (lvl) => (PLANS[lvl] ? PLANS[lvl].name : "بدون اشتراك");
+export const planName = (lvl) => (globalThis.__PLANS?.[lvl]?.name || PLANS[lvl]?.name || "بدون اشتراك");
 export const daysLeft = (sub) => (sub ? Math.max(0, Math.ceil((new Date(sub.expiresAt) - new Date()) / 864e5)) : 0);
 
 // ---------------------------------------------------------------- الهيدر
-export function header(user, role, links = []) {
+export function header(user, role, links = [], roleLabel = "") {
   const h = document.createElement("header"); h.className = "topbar";
   h.innerHTML = `
     <a href="index.html" class="brand"><img src="assets/img/badge-192.png" alt=""><span>عواد صيام</span></a>
     <nav>${links.map(([t, id]) => `<button data-tab="${id}">${t}</button>`).join("")}</nav>
-    <div class="who"><span>${esc(user.name || user.email)}</span><small>${{ student: "طالب", parent: "ولي أمر", teacher: "المعلم" }[role]}</small>
+    <div class="who"><span>${esc(user.name || user.email)}</span><small>${roleLabel || { student: "طالب", parent: "ولي أمر", teacher: "المعلم" }[role]}</small>
     <button class="btn ghost sm" id="logout">خروج</button></div>`;
   document.body.prepend(h);
   if (DEMO) {
@@ -62,8 +63,14 @@ export async function guard(expected) {
   if (!user) { location.href = "login.html"; throw new Error("redirect"); }
   if (isTeacherEmail(user.email)) {
     if (expected !== "teacher") { location.href = "teacher.html"; throw new Error("redirect"); }
-    return { user, role: "teacher", profile: null };
+    return { user, role: "teacher", profile: null, owner: true, perms: ALL_PERMS, staff: { name: user.name || "المستر", role: "owner" } };
   }
+  const staff = await db.get("staff", (user.email || "").toLowerCase()).catch(() => null);
+  if (staff) {
+    if (expected !== "teacher") { location.href = "teacher.html"; throw new Error("redirect"); }
+    return { user, role: "teacher", profile: null, owner: false, perms: staff.perms || {}, staff };
+  }
+  if (expected === "teacher") { location.href = "login.html"; throw new Error("redirect"); }
   const profile = await db.get("profiles", user.id);
   if (!profile) { location.href = "login.html#complete"; throw new Error("redirect"); }
   if (profile.role !== expected) { location.href = profile.role + ".html"; throw new Error("redirect"); }

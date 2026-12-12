@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=6">
+<link rel="stylesheet" href="assets/css/style.css?v=7">
 </head>
 <body>
 <main class="app wrap">
@@ -22,6 +22,24 @@
     <div class="section-title"><h2>نتائجي</h2></div><div id="resultList"></div></section>
   <section data-panel="notes"><div class="section-title"><h2>المذكرات والملخصات</h2></div><div id="noteList"></div></section>
   <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2></div><div id="liveList"></div></section>
+  <section data-panel="subscribe">
+    <div class="section-title"><h2>💳 اشترك أو جدّد باقتك</h2></div>
+    <div id="myReqs"></div>
+    <div class="card">
+      <h3>1. اختار الباقة</h3><div class="sub-plans" id="subPlans"></div>
+      <h3 style="margin-top:1.4rem">2. اختار المدة</h3><div class="dur-pick" id="durPick"></div>
+      <div class="total-box"><span>الإجمالي</span><b id="subTotal">—</b></div>
+      <h3>3. ادفع بإحدى الطرق دي</h3><p class="muted" id="payInstr"></p><div id="payMethods"></div>
+      <h3 style="margin-top:1.4rem">4. ارفع صورة إيصال التحويل</h3>
+      <form id="payForm">
+        <div class="row"><div class="field"><label>دفعت عن طريق</label><select name="method" id="payMethodSel"></select></div>
+        <div class="field"><label>ملاحظة (اختياري)</label><input name="note" placeholder="مثال: اسم صاحب الحساب المحوِّل"></div></div>
+        <label class="drop"><input type="file" accept="image/*" name="receipt" hidden><i class="fa-solid fa-cloud-arrow-up fa-2x gold"></i><div id="dropTxt">اضغط لاختيار صورة الإيصال</div><img id="dropImg" hidden alt=""></label>
+        <button class="btn shine xl block" style="margin-top:1rem"><i class="fa-solid fa-paper-plane"></i> إرسال طلب الاشتراك</button>
+      </form>
+      <div id="waAlt" style="text-align:center;margin-top:1rem"></div>
+    </div>
+  </section>
   <section data-panel="account">
     <div class="section-title"><h2>حسابي</h2></div>
     <div class="grid">
@@ -41,10 +59,11 @@
   import { PLANS, WHATSAPP } from "./assets/js/config.js";
   import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
   import { ring, confetti } from "./assets/js/fx.js";
-  import { playerHTML, mountPlayer } from "./assets/js/media.js";
+  import { playerHTML, mountPlayer, uploadImage } from "./assets/js/media.js";
+  import { getSettings, priceFor, money } from "./assets/js/settings.js";
 
   const { user, profile } = await guard("student");
-  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["حسابي", "account"]]);
+  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
   hardenPage();
 
   const [sub, lessons, exams, notes, live, progress, results] = await Promise.all([
@@ -68,7 +87,8 @@
       <div class="level-badge"><div class="lv">${lv}</div><small>المستوى</small></div>`;
   }
   renderWelcome();
-  const subscribeLink = WHATSAPP ? `<a class="btn sm" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent("أريد تفعيل اشتراكي - " + profile.name + " - " + user.email)}">تواصل للاشتراك</a>` : "";
+  const SET = await getSettings();
+  const subscribeLink = `<button class="btn sm shine" onclick="document.querySelector('[data-tab=subscribe]').click()">${level ? "جدّد اشتراكك" : "اشترك الآن"}</button>`;
   $("#subBox").innerHTML = level
     ? `<div class="card" style="margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem"><div>باقتك: <b class="gold">${planName(level)}</b> • متبقي <b>${daysLeft(sub)}</b> يوم <span class="muted">(حتى ${fmtDate(sub.expiresAt)})</span></div>${daysLeft(sub) <= 5 ? subscribeLink : ""}</div>`
     : `<div class="card" style="margin-bottom:1.2rem;background:var(--gold2)"><b>اشتراكك غير مفعّل.</b> تواصل مع المستر لتفعيل الباقة المناسبة، وبعدها هتفتح لك الدروس. ${subscribeLink}</div>`;
@@ -177,6 +197,41 @@
     } catch (err) { toast(err.message, "err"); } finally { btn.disabled = false; }
   };
 
+
+  // ---------------- الاشتراك والدفع
+  let selPlan = Math.max(level, 2) > 3 ? 3 : Math.max(level || 2, 1), selMonths = 1, receiptFile = null;
+  const myReqs = (await db.list("payRequests", { studentId: user.id }).catch(() => [])).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  $("#myReqs").innerHTML = myReqs.slice(0, 3).map((r) => `<div class="req ${r.status}"><div class="req-main"><div class="req-ic"><i class="fa-solid ${r.status === "pending" ? "fa-hourglass-half" : r.status === "approved" ? "fa-circle-check" : "fa-circle-xmark"}"></i></div>
+    <div><h4>طلب باقة ${esc(planName(r.plan))} • ${r.months} ${r.months > 1 ? "شهور" : "شهر"}</h4><small class="muted">${fmtDate(r.createdAt, true)} • ${money(r.amount, SET.currency)}</small>
+    ${r.status === "rejected" && r.rejectReason ? `<p style="color:var(--red);margin:.2rem 0 0">سبب الرفض: ${esc(r.rejectReason)}</p>` : ""}</div></div>
+    <span class="pill ${r.status === "approved" ? "ok" : r.status === "rejected" ? "no" : "gold"}">${r.status === "pending" ? "قيد المراجعة" : r.status === "approved" ? "تم التفعيل" : "مرفوض"}</span></div>`).join("");
+  const renderSub = () => {
+    $("#subPlans").innerHTML = Object.entries(SET.plans).map(([k, p]) => `<div class="sub-plan ${+k === selPlan ? "on" : ""}" data-plan="${k}">${p.popular ? '<span class="pill gold">الأكثر طلبًا</span>' : ""}<h3>${esc(p.name)}</h3>
+      <div class="pr">${p.price ? money(p.price, SET.currency) : "—"}</div><small class="muted">شهريًا</small></div>`).join("");
+    $("#durPick").innerHTML = [1, 3, 6, 12].map((m) => `<button type="button" data-m="${m}" class="${m === selMonths ? "on" : ""}">${m === 1 ? "شهر" : m === 12 ? "سنة" : m + " شهور"}${SET.durations[m] ? `<small>خصم ${SET.durations[m]}%</small>` : "<small>&nbsp;</small>"}</button>`).join("");
+    const t = priceFor(SET, selPlan, selMonths); $("#subTotal").textContent = t ? money(t, SET.currency) : "تواصل مع المستر";
+  };
+  renderSub();
+  $("#subPlans").onclick = (e) => { const c = e.target.closest("[data-plan]"); if (c) { selPlan = +c.dataset.plan; renderSub(); } };
+  $("#durPick").onclick = (e) => { const c = e.target.closest("[data-m]"); if (c) { selMonths = +c.dataset.m; renderSub(); } };
+  $("#payInstr").textContent = SET.payment.instructions || "";
+  const methods = SET.payment.methods || [];
+  $("#payMethods").innerHTML = methods.length ? methods.map((m) => `<div class="pay-method"><b><i class="fa-solid fa-building-columns gold"></i> ${esc(m.label)}</b>${esc(m.details)}</div>`).join("") : `<p class="muted">لم تُضف طرق دفع بعد، تواصل مع المستر.</p>`;
+  $("#payMethodSel").innerHTML = methods.map((m) => `<option>${esc(m.label)}</option>`).join("") + "<option>أخرى</option>";
+  if (SET.whatsapp) $("#waAlt").innerHTML = `<a class="muted" target="_blank" rel="noopener" href="https://wa.me/${SET.whatsapp}?text=${encodeURIComponent("أريد الاشتراك - " + profile.name + " - " + user.email)}"><i class="fa-brands fa-whatsapp"></i> عندك سؤال؟ كلّمنا واتساب</a>`;
+  $("#payForm").receipt.onchange = (e) => { receiptFile = e.target.files[0]; if (!receiptFile) return; $("#dropTxt").textContent = receiptFile.name; const im = $("#dropImg"); im.src = URL.createObjectURL(receiptFile); im.hidden = false; };
+  $("#payForm").onsubmit = async (e) => {
+    e.preventDefault(); const f = e.target, btn = $("button", f);
+    if (!receiptFile) return toast("ارفع صورة إيصال التحويل", "err");
+    if (myReqs.some((r) => r.status === "pending")) return toast("عندك طلب لسه قيد المراجعة", "err");
+    btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري الإرسال…';
+    try {
+      const receiptUrl = await uploadImage(receiptFile);
+      await db.set("payRequests", { studentId: user.id, studentName: profile.name, phone: profile.phone, parentId: profile.parentId || "", plan: selPlan, months: selMonths,
+        amount: priceFor(SET, selPlan, selMonths), method: f.method.value, note: f.note.value.trim(), receiptUrl, status: "pending", createdAt: new Date().toISOString() });
+      confetti(); toast("تم إرسال طلبك ✓ هيتفعّل اشتراكك بعد مراجعة الإيصال"); setTimeout(() => location.reload(), 1600);
+    } catch (err) { toast(err.message, "err"); btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال طلب الاشتراك'; }
+  };
   tabs();
 </script>
 </body>

@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة المعلم | عواد صيام</title>
+<title>لوحة التحكم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=6">
+<link rel="stylesheet" href="assets/css/style.css?v=7">
 </head>
 <body>
 <main class="app wrap">
-  <section data-panel="overview"><h1>لوحة المعلم</h1><div class="stats" id="ovStats"></div>
+  <section data-panel="overview"><h1 id="ovTitle">لوحة التحكم</h1><div id="ovAlert"></div><div class="stats" id="ovStats"></div>
     <div class="grid"><div class="card"><h3>اشتراكات تنتهي خلال 5 أيام</h3><div id="ovExpiring"></div></div>
     <div class="card"><h3>آخر نتائج الاختبارات</h3><div id="ovResults"></div></div></div></section>
   <section data-panel="students">
@@ -41,6 +41,10 @@
   <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2><button class="btn" id="newExam"><i class="fa-solid fa-plus"></i> اختبار جديد</button></div><div id="list-exams"></div></section>
   <section data-panel="notes"><div class="section-title"><h2>المذكرات</h2><button class="btn" data-new="notes"><i class="fa-solid fa-plus"></i> مذكرة جديدة</button></div><div id="list-notes"></div></section>
   <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2><button class="btn" data-new="live"><i class="fa-solid fa-plus"></i> حصة جديدة</button></div><div id="list-live"></div></section>
+  <section data-panel="requests"><div class="section-title"><h2>طلبات الاشتراك والدفع</h2><select id="reqFilter" style="width:auto"><option value="pending">المعلّقة</option><option value="approved">المقبولة</option><option value="rejected">المرفوضة</option><option value="all">الكل</option></select></div><div id="reqList"></div></section>
+  <section data-panel="finance"><div class="section-title"><h2>الماليات</h2></div><div id="finBox"></div></section>
+  <section data-panel="settings"><div class="section-title"><h2>إعدادات المنصة</h2><span class="muted">أي تعديل هنا بيظهر على الموقع فورًا</span></div><div id="setBox"></div></section>
+  <section data-panel="staff"><div class="section-title"><h2>فريق العمل والصلاحيات</h2></div><div id="staffBox"></div></section>
   <section data-panel="results"><div class="section-title"><h2>كل النتائج</h2></div><div class="table-wrap"><table id="resTable"></table></div></section>
 </main>
 
@@ -50,21 +54,35 @@
   import { $, $$, esc, toast, header, tabs, guard, modal, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
   import { uploadVideo, compressVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD } from "./assets/js/media.js";
   import { confetti } from "./assets/js/fx.js";
+  import { getSettings, priceFor, money, ROLES } from "./assets/js/settings.js";
+  import { initAdmin } from "./assets/js/admin.js";
 
-  const { user } = await guard("teacher");
-  header(user, "teacher", [["الرئيسية", "overview"], ["الطلاب", "students"], ["الدروس", "lessons"], ["🎬 الاستوديو", "studio"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["النتائج", "results"]]);
+  const { user, perms, owner, staff } = await guard("teacher");
+  const SET = await getSettings();
+  const can = (...ks) => ks.some((k) => perms[k]);
+  const TABS = [["الرئيسية", "overview", true], ["طلبات الاشتراك", "requests", can("subs", "finance")], ["الطلاب", "students", can("students", "subs")],
+    ["الدروس", "lessons", can("content")], ["🎬 الاستوديو", "studio", can("content")], ["الاختبارات", "exams", can("exams")], ["المذكرات", "notes", can("content")],
+    ["اللايف", "live", can("content")], ["النتائج", "results", can("students")], ["💰 المالية", "finance", can("finance")], ["⚙️ الإعدادات", "settings", can("settings")], ["🔐 الصلاحيات", "staff", can("staff")]];
+  // لوحات الإدارة تتشال تمامًا لو مفيش صلاحية؛ باقي اللوحات بتفضل مخفية بدون بيانات
+  TABS.filter((t) => !t[2] && ["requests", "finance", "settings", "staff"].includes(t[1])).forEach((t) => document.querySelector(`[data-panel="${t[1]}"]`)?.remove());
+  header(user, "teacher", TABS.filter((t) => t[2]).map(([a, b]) => [a, b]), owner ? "السوبر أدمن" : ROLES[staff.role]?.name || "فريق العمل");
+  $("#ovTitle").textContent = owner ? "لوحة تحكم السوبر أدمن" : `أهلًا ${staff.name || ""}`;
 
   const S = {};
   async function loadAll() {
-    const cols = ["profiles", "subscriptions", "lessons", "exams", "notes", "live", "results", "progress"];
-    const r = await Promise.all(cols.map((c) => db.list(c).catch((e) => { toast(c + ": " + e.message, "err"); return []; })));
+    const need = { profiles: can("students", "subs", "finance"), subscriptions: can("students", "subs", "finance"), lessons: true, exams: true, notes: true, live: true,
+      results: can("students"), progress: can("students"), payRequests: can("subs", "finance"), payments: can("finance"), expenses: can("finance") };
+    const cols = Object.keys(need);
+    const r = await Promise.all(cols.map((c) => (need[c] ? db.list(c).catch((e) => { console.warn(c, e); return []; }) : [])));
     cols.forEach((c, i) => (S[c] = r[i]));
   }
-  const planOpts = (v = 1) => Object.entries(PLANS).map(([k, p]) => `<option value="${k}" ${Number(v) === Number(k) ? "selected" : ""}>${p.name}</option>`).join("");
+  const planOpts = (v = 1) => Object.entries(SET.plans).map(([k, p]) => `<option value="${k}" ${Number(v) === Number(k) ? "selected" : ""}>${esc(p.name)}</option>`).join("");
   const toLocal = (iso) => { if (!iso) return ""; const d = new Date(iso); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 16); };
 
   // ================= الرئيسية
   function renderOverview() {
+    const pend = (S.payRequests || []).filter((r) => r.status === "pending").length;
+    $("#ovAlert").innerHTML = pend && can("subs", "finance") ? `<div class="card alert-gold" onclick="document.querySelector('[data-tab=requests]').click()"><i class="fa-solid fa-bell"></i> عندك <b>${pend}</b> طلب اشتراك مستني التفعيل — اضغط هنا</div>` : "";
     const students = S.profiles.filter((p) => p.role === "student");
     const active = S.subscriptions.filter((s) => planLevel(s));
     const byPlan = (l) => active.filter((s) => Number(s.plan) === l).length;
@@ -106,21 +124,23 @@
     const p = S.profiles.find((x) => x.id === b.dataset.sub), s = S.subscriptions.find((x) => x.id === p.id);
     const m = modal(`<h3>اشتراك: ${esc(p.name)}</h3>
       ${s ? `<p class="muted">الحالي: ${planLevel(s) ? planName(planLevel(s)) + " حتى " + fmtDate(s.expiresAt) : "منتهي منذ " + fmtDate(s.expiresAt)}</p>` : ""}
-      <form id="subF"><div class="field"><label>الباقة</label><select name="plan">${planOpts(s?.plan || 2)}</select></div>
-      <div class="field"><label>المدة</label><select name="months"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option><option value="0">تاريخ محدد</option></select></div>
+      <form id="subF"><div class="row"><div class="field"><label>الباقة</label><select name="plan">${planOpts(s?.plan || 2)}</select></div>
+      <div class="field"><label>المدة</label><select name="months"><option value="1">شهر</option><option value="3">3 شهور</option><option value="6">6 شهور</option><option value="12">سنة</option><option value="0">تاريخ محدد</option></select></div></div>
       <div class="field" id="dateF" hidden><label>ينتهي في</label><input type="date" name="until"></div>
       ${planLevel(s) ? `<label style="font-weight:400"><input type="checkbox" name="extend" checked style="width:auto"> إضافة المدة على الاشتراك الحالي</label>` : ""}
-      <div style="display:flex;gap:.5rem;margin-top:1rem"><button class="btn" style="flex:1">حفظ</button>${s ? `<button type="button" class="btn danger" id="cancelSub">إلغاء الاشتراك</button>` : ""}</div></form>`);
+      <div class="row" style="margin-top:.8rem"><div class="field"><label>المبلغ المدفوع (${esc(SET.currency)})</label><input type="number" name="amount" min="0" step="0.01"></div>
+      <div class="field"><label>طريقة الدفع</label><input name="method" list="pmList" value="نقدي"><datalist id="pmList">${(SET.payment.methods || []).map((x) => `<option>${esc(x.label)}</option>`).join("")}<option>نقدي</option></datalist></div></div>
+      <small class="muted">المبلغ بيتسجّل تلقائيًا في الإيرادات. اكتب 0 لو التفعيل مجاني.</small>
+      <div style="display:flex;gap:.5rem;margin-top:1rem"><button class="btn shine" style="flex:1">حفظ</button>${s ? `<button type="button" class="btn danger" id="cancelSub">إلغاء الاشتراك</button>` : ""}</div></form>`);
     const f = $("#subF", m.el);
-    f.months.onchange = () => ($("#dateF", m.el).hidden = f.months.value !== "0");
+    const fillAmt = () => { if (f.months.value !== "0") f.amount.value = priceFor(SET, f.plan.value, Number(f.months.value)) || ""; };
+    f.plan.onchange = fillAmt; f.months.onchange = () => { $("#dateF", m.el).hidden = f.months.value !== "0"; fillAmt(); }; fillAmt();
     f.onsubmit = async (ev) => {
       ev.preventDefault();
-      let exp;
-      if (f.months.value === "0") { if (!f.until.value) return toast("اختر التاريخ", "err"); exp = new Date(f.until.value + "T23:59:00"); }
-      else { exp = f.extend?.checked && planLevel(s) ? new Date(s.expiresAt) : new Date(); exp.setMonth(exp.getMonth() + Number(f.months.value)); }
+      if (f.months.value === "0" && !f.until.value) return toast("اختر التاريخ", "err");
       try {
-        await db.set("subscriptions", { plan: Number(f.plan.value), expiresAt: exp.toISOString(), updatedAt: new Date().toISOString() }, p.id);
-        S.subscriptions = await db.list("subscriptions"); renderStudents(); renderOverview(); m.close(); toast("تم حفظ الاشتراك");
+        await ADM.activate({ studentId: p.id, plan: f.plan.value, months: f.months.value, until: f.months.value === "0" ? f.until.value : "", extend: f.extend?.checked, amount: f.amount.value, method: f.method.value.trim() });
+        renderStudents(); renderOverview(); ADMR.renderFinance?.(); m.close(); toast("تم حفظ الاشتراك ✓");
       } catch (err) { toast(err.message, "err"); }
     };
     const c = $("#cancelSub", m.el);
@@ -327,7 +347,10 @@
   }
   stIdle();
   await loadAll();
+  const ADM = { S, perms, owner, user, staff, refresh: () => { renderStudents(); renderOverview(); } };
+  const ADMR = await initAdmin(ADM);
   renderOverview(); renderStudents(); ["lessons", "notes", "live"].forEach(renderList); renderExams(); renderResults();
+  if (owner && !SET.updatedAt) toast("ابدأ من ⚙️ الإعدادات: حط أسعار الباقات وبيانات الدفع");
   tabs();
 </script>
 </body>

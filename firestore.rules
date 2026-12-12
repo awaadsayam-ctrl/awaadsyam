@@ -1,53 +1,74 @@
 rules_version = '2';
 // قواعد حماية قاعدة بيانات منصة عواد صيام
-// انسخ هذا الملف كاملًا في: Firebase Console ← Firestore Database ← Rules ← Publish
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // بريد المعلم (ومساعديه) — يجب أن يطابق TEACHER_EMAILS في assets/js/config.js
-    function isTeacher() {
-      return request.auth != null && request.auth.token.email in ['awaadsayam@gmail.com'];
-    }
+    // ---------- الأدوار ----------
+    // السوبر أدمن: صاحب المنصة (كل الصلاحيات دائمًا)
+    function isOwner() { return request.auth != null && request.auth.token.email in ['awaadsayam@gmail.com']; }
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
+    function staffPath() { return /databases/$(database)/documents/staff/$(request.auth.token.email); }
+    // صلاحية لعضو فريق العمل: students | subs | content | exams | finance | settings | staff
+    function can(p) { return isOwner() || (signedIn() && exists(staffPath()) && get(staffPath()).data.perms.get(p, false) == true); }
     function isParentOf(studentId) {
       return signedIn() && get(/databases/$(database)/documents/profiles/$(studentId)).data.get('parentId', '') == me();
     }
 
-    // الملف الشخصي: صاحبه + ولي أمره + المعلم
+    // ---------- إعدادات الموقع (الأسعار، الواتساب، بيانات الدفع) ----------
+    match /settings/{id} { allow read: if true; allow write: if can('settings'); }
+
+    // ---------- فريق العمل ----------
+    match /staff/{email} {
+      allow read: if can('staff') || (signedIn() && request.auth.token.email == email);
+      allow write: if can('staff');
+    }
+
+    // ---------- الملفات الشخصية ----------
     match /profiles/{uid} {
-      allow read: if isTeacher() || (signedIn() && (uid == me() || resource.data.get('parentId', '') == me()));
+      allow read: if can('students') || can('subs') || can('finance') || (signedIn() && (uid == me() || resource.data.get('parentId', '') == me()));
       allow create: if signedIn() && uid == me() && request.resource.data.role in ['student', 'parent'];
-      allow update: if isTeacher() || (signedIn() && uid == me() && request.resource.data.role == resource.data.role);
-      allow delete: if isTeacher();
+      allow update: if can('students') || (signedIn() && uid == me() && request.resource.data.role == resource.data.role);
+      allow delete: if isOwner();
     }
 
-    // الاشتراكات: يكتبها المعلم فقط، ويقرأها الطالب وولي أمره
+    // ---------- الاشتراكات ----------
     match /subscriptions/{studentId} {
-      allow read: if isTeacher() || (signedIn() && studentId == me()) || isParentOf(studentId);
-      allow write: if isTeacher();
+      allow read: if can('students') || can('subs') || can('finance') || (signedIn() && studentId == me()) || isParentOf(studentId);
+      allow write: if can('subs');
     }
 
-    // المحتوى: يقرأه أي مستخدم مسجّل، ويكتبه المعلم فقط
-    match /lessons/{id} { allow read: if signedIn(); allow write: if isTeacher(); }
-    match /exams/{id}   { allow read: if signedIn(); allow write: if isTeacher(); }
-    match /notes/{id}   { allow read: if signedIn(); allow write: if isTeacher(); }
-    match /live/{id}    { allow read: if signedIn(); allow write: if isTeacher(); }
+    // ---------- طلبات الاشتراك (إيصالات الدفع) ----------
+    match /payRequests/{id} {
+      allow read: if can('subs') || can('finance') || (signedIn() && resource.data.studentId == me());
+      allow create: if signedIn() && request.resource.data.studentId == me() && request.resource.data.status == 'pending';
+      allow update: if can('subs') || can('finance');
+      allow delete: if isOwner();
+    }
 
-    // تقدّم الطالب ونتائجه
+    // ---------- الماليات ----------
+    match /payments/{id} { allow read, update, delete: if can('finance'); allow create: if can('finance') || can('subs'); }
+    match /expenses/{id} { allow read, write: if can('finance'); }
+
+    // ---------- المحتوى ----------
+    match /lessons/{id} { allow read: if signedIn(); allow write: if can('content'); }
+    match /notes/{id}   { allow read: if signedIn(); allow write: if can('content'); }
+    match /live/{id}    { allow read: if signedIn(); allow write: if can('content'); }
+    match /exams/{id}   { allow read: if signedIn(); allow write: if can('exams'); }
+
+    // ---------- تقدّم الطالب ونتائجه ----------
     match /progress/{id} {
-      allow read: if isTeacher() || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
+      allow read: if can('students') || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
       allow create: if signedIn() && request.resource.data.studentId == me();
       allow update: if signedIn() && resource.data.studentId == me() && request.resource.data.studentId == me();
-      allow delete: if isTeacher();
+      allow delete: if can('students');
     }
     match /results/{id} {
-      allow read: if isTeacher() || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
+      allow read: if can('students') || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
       allow create: if signedIn() && request.resource.data.studentId == me();
-      // الطالب يغيّر فقط ولي الأمر المرتبط بالنتيجة (لا يمكنه تعديل الدرجة)
       allow update: if signedIn() && resource.data.studentId == me()
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['parentId']);
-      allow delete: if isTeacher();
+      allow delete: if can('students');
     }
   }
 }

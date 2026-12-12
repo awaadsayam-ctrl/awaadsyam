@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دخول المنصة | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
-<link rel="stylesheet" href="assets/css/style.css?v=6">
+<link rel="stylesheet" href="assets/css/style.css?v=7">
 </head>
 <body>
 <div class="auth">
@@ -44,7 +44,8 @@
         <b>وضع تجريبي:</b> جرّب المنصة بأحد الحسابات (كلمة المرور 123456):<br>
         <button class="btn sm navy" data-e="student@demo.com">طالب</button>
         <button class="btn sm navy" data-e="parent@demo.com">ولي أمر</button>
-        <button class="btn sm navy" data-e="teacher@demo.com">المعلم</button>
+        <button class="btn sm navy" data-e="teacher@demo.com">السوبر أدمن</button>
+        <button class="btn sm navy" data-e="assistant@demo.com">مساعد</button>
       </div>
     </div>
   </div>
@@ -66,6 +67,8 @@
 
   async function route(user) {
     if (isTeacherEmail(user.email)) return (location.href = "teacher.html");
+    const st = await db.get("staff", (user.email || "").toLowerCase()).catch(() => null);
+    if (st) return (location.href = "teacher.html");
     const p = await db.get("profiles", user.id);
     if (p) return (location.href = p.role + ".html");
     // حساب بدون ملف شخصي: إكمال البيانات
@@ -91,6 +94,7 @@
       else {
         user = await db.register(f.name.value.trim(), f.email.value, f.password.value);
         if (isTeacherEmail(user.email)) return (location.href = "teacher.html");
+        if (await db.get("staff", user.email.toLowerCase()).catch(() => null)) return (location.href = "teacher.html");
       }
       const profile = { name: (f.name.value.trim() || user.name), phone: f.phone.value.trim(), role, createdAt: new Date().toISOString() };
       if (role === "student") profile.grade = f.grade.value;

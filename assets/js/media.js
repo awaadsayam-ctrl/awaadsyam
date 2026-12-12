@@ -167,3 +167,17 @@ export class Studio {
     this.screen = this.cam = this.mic = this.sv = this.cv = null; this.ac?.close(); this.ac = null; this.rec = null;
   }
 }
+
+// ---------------------------------------------------------------- رفع صورة (إيصال الدفع)
+export async function uploadImage(file) {
+  // تصغير الصورة قبل الرفع
+  const img = await createImageBitmap(file); const s = Math.min(1, 1400 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  if (!CLOUD) return c.toDataURL("image/jpeg", 0.6);
+  const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.82));
+  const fd = new FormData(); fd.append("file", blob, "receipt.jpg"); fd.append("upload_preset", CLOUDINARY.uploadPreset); fd.append("folder", "awaadsyam/receipts");
+  const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: "POST", body: fd });
+  const j = await res.json(); if (!res.ok) throw new Error(j.error?.message || "تعذّر رفع الصورة");
+  return j.secure_url;
+}
