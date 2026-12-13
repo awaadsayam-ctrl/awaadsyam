@@ -26,11 +26,14 @@ export const planName = (lvl) => (globalThis.__PLANS?.[lvl]?.name || PLANS[lvl]?
 export const daysLeft = (sub) => (sub ? Math.max(0, Math.ceil((new Date(sub.expiresAt) - new Date()) / 864e5)) : 0);
 
 // ---------------------------------------------------------------- الهيدر
+const TAB_ICONS = { home: "fa-house", lessons: "fa-circle-play", exams: "fa-clipboard-check", notes: "fa-book-open", live: "fa-tower-broadcast", subscribe: "fa-credit-card", account: "fa-user",
+  kids: "fa-children", code: "fa-key", overview: "fa-gauge-high", requests: "fa-inbox", students: "fa-user-graduate", studio: "fa-video", results: "fa-square-poll-vertical",
+  finance: "fa-sack-dollar", settings: "fa-gear", staff: "fa-user-shield" };
 export function header(user, role, links = [], roleLabel = "") {
   const h = document.createElement("header"); h.className = "topbar";
   h.innerHTML = `
     <a href="index.html" class="brand"><img src="assets/img/badge-192.png" alt=""><span>عواد صيام</span></a>
-    <nav>${links.map(([t, id]) => `<button data-tab="${id}">${t}</button>`).join("")}</nav>
+    <nav>${links.map(([t, id]) => `<button data-tab="${id}"><i class="fa-solid ${TAB_ICONS[id] || "fa-circle"}"></i><span>${t.replace(/^[^\p{L}\p{N}]+/u, "")}</span></button>`).join("")}</nav>
     <div class="who"><span>${esc(user.name || user.email)}</span><small>${roleLabel || { student: "طالب", parent: "ولي أمر", teacher: "المعلم" }[role]}</small>
     <button class="btn ghost sm" id="logout">خروج</button></div>`;
   document.body.prepend(h);
