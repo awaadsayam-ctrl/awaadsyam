@@ -6,7 +6,7 @@
 <title>لوحة التحكم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=9">
+<link rel="stylesheet" href="assets/css/style.css?v=10">
 </head>
 <body>
 <main class="app wrap">
@@ -158,7 +158,7 @@
       ["title", "عنوان المذكرة", "text", true], ["unit", "الوحدة", "text"], ["fileUrl", "رابط الملف (Google Drive بصلاحية: أي شخص لديه الرابط)", "url", true], ["minPlan", "متاح من باقة", "plan"]],
       sub: (x) => x.unit || "" },
     live: { title: "حصة لايف", icon: "fa-tower-broadcast", fields: [
-      ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true], ["link", "رابط الدخول (Zoom / Meet / YouTube Live)", "url"],
+      ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true],
       ["rec", "تسجيل الحصة بعد انتهائها", "video"], ["minPlan", "متاحة من باقة", "plan"]],
       sub: (x) => fmtDate(x.startsAt, true) },
   };
@@ -168,6 +168,7 @@
     if (col === "live") items.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
     $("#list-" + col).innerHTML = items.length ? items.map((x) => `<div class="item"><div class="ic"><i class="fa-solid ${sc.icon}"></i></div>
       <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(sc.sub(x))} • <span class="pill gold">${planName(x.minPlan || 1)}+</span></small></div>
+      ${col === "live" ? `<a class="btn sm ${x.liveStatus === "live" ? "danger" : "shine"}" href="live.html?id=${encodeURIComponent(x.id)}"><i class="fa-solid fa-tower-broadcast"></i> ${x.liveStatus === "live" ? "على الهواء" : "ابدأ البث"}</a>` : ""}
       ${x.videoId || x.recId ? `<button class="btn sm light" data-preview="${col}:${x.id}" title="معاينة"><i class="fa-solid fa-eye"></i></button>` : ""}
       <button class="btn sm light" data-edit="${col}:${x.id}"><i class="fa-solid fa-pen"></i></button>
       <button class="btn sm danger" data-del="${col}:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`).join("") : `<div class="empty">لا يوجد ${sc.title} بعد</div>`;

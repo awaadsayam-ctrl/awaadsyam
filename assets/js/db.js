@@ -118,14 +118,18 @@ function seed() {
   };
 }
 const load = () => { try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) return d; } catch {} const d = seed(); save(d); return d; };
-const save = (d) => localStorage.setItem(KEY, JSON.stringify(d));
+const RT = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("awad_rt") : null;
+const rtListeners = new Set();
+const fire = () => rtListeners.forEach((f) => { try { f(); } catch {} });
+if (RT) RT.onmessage = fire;
+const save = (d) => { localStorage.setItem(KEY, JSON.stringify(d)); RT?.postMessage(1); setTimeout(fire, 0); };
 const delay = (v) => new Promise((r) => setTimeout(() => r(v), 60));
 const pub = (u) => ({ id: u.id, email: u.email, name: u.name });
 
 // ---------------------------------------------------------------- API
 export const db = {
   async me() {
-    if (DEMO) { const d = load(); const u = d.users.find((x) => x.id === d.session); return delay(u ? pub(u) : null); }
+    if (DEMO) { const d = load(); const sid = sessionStorage.getItem("awad_demo_sess") || d.session; const u = d.users.find((x) => x.id === sid); return delay(u ? pub(u) : null); }
     const f = await firebase(); await f.ready; return fbUser(f.auth.currentUser);
   },
   async login(email, password) {
@@ -133,7 +137,7 @@ export const db = {
     if (DEMO) {
       const d = load(); const u = d.users.find((x) => x.email === email && x.password === password);
       if (!u) throw new Error("البريد أو كلمة المرور غير صحيحة");
-      d.session = u.id; save(d); return pub(u);
+      d.session = u.id; save(d); sessionStorage.setItem("awad_demo_sess", u.id); return pub(u);
     }
     const f = await firebase();
     try { const c = await f.authM.signInWithEmailAndPassword(f.auth, email, password); return fbUser(c.user); } catch (e) { throw fbErr(e); }
@@ -144,7 +148,7 @@ export const db = {
       const d = load();
       if (d.users.some((x) => x.email === email)) throw new Error("هذا البريد مسجّل بالفعل");
       if (password.length < 6) throw new Error("كلمة المرور يجب ألا تقل عن 6 أحرف");
-      const u = { id: uid(), email, password, name }; d.users.push(u); d.session = u.id; save(d); return pub(u);
+      const u = { id: uid(), email, password, name }; d.users.push(u); d.session = u.id; save(d); sessionStorage.setItem("awad_demo_sess", u.id); return pub(u);
     }
     const f = await firebase();
     try {
@@ -159,7 +163,7 @@ export const db = {
     try { await f.authM.sendPasswordResetEmail(f.auth, email.trim()); } catch (e) { throw fbErr(e); }
   },
   async logout() {
-    if (DEMO) { const d = load(); d.session = null; save(d); return; }
+    if (DEMO) { const d = load(); d.session = null; save(d); sessionStorage.removeItem("awad_demo_sess"); return; }
     const f = await firebase(); await f.authM.signOut(f.auth);
   },
 
@@ -201,6 +205,30 @@ export const db = {
     if (DEMO) { const d = load(); d[col] = (d[col] || []).filter((x) => x.id !== id); save(d); return delay(); }
     const f = await firebase(); const { doc, deleteDoc } = f.fsM;
     try { await deleteDoc(doc(f.store, col, id)); } catch (e) { throw fbErr(e); }
+  },
+  // دمج حقول في مستند (ينشئه لو مش موجود)
+  async merge(col, id, data) {
+    if (DEMO) { const d = load(); d[col] = d[col] || []; const x = d[col].find((y) => y.id === id); if (x) Object.assign(x, data); else d[col].push({ id, ...data }); save(d); return; }
+    const f = await firebase(); const { doc, setDoc } = f.fsM;
+    try { await setDoc(doc(f.store, col, id), data, { merge: true }); } catch (e) { throw fbErr(e); }
+  },
+  // متابعة لحظية لمجموعة (مساواة فقط)؛ يعيد دالة الإلغاء
+  async watch(col, where, cb) {
+    if (DEMO) {
+      let last = ""; const run = () => { const d = load(); const rows = (d[col] || []).filter((x) => Object.entries(where).every(([k, v]) => x[k] === v)); const j = JSON.stringify(rows); if (j !== last) { last = j; cb(rows); } };
+      rtListeners.add(run); run(); return () => rtListeners.delete(run);
+    }
+    const f = await firebase(); const { collection, query, where: w, onSnapshot } = f.fsM;
+    const q = query(collection(f.store, col), ...Object.entries(where).map(([k, v]) => w(k, "==", v)));
+    return onSnapshot(q, (snap) => cb(snap.docs.map((s) => ({ id: s.id, ...s.data() }))), (e) => console.warn("watch", col, e));
+  },
+  async watchDoc(col, id, cb) {
+    if (DEMO) {
+      let last = ""; const run = () => { const x = (load()[col] || []).find((y) => y.id === id) || null; const j = JSON.stringify(x); if (j !== last) { last = j; cb(x); } };
+      rtListeners.add(run); run(); return () => rtListeners.delete(run);
+    }
+    const f = await firebase(); const { doc, onSnapshot } = f.fsM;
+    return onSnapshot(doc(f.store, col, id), (s) => cb(s.exists() ? { id: s.id, ...s.data() } : null), (e) => console.warn("watchDoc", col, e));
   },
   resetDemo() { localStorage.removeItem(KEY); },
 };

@@ -139,7 +139,9 @@ export class Studio {
     };
     draw();
   }
-  start() {
+  // تيار الفيديو النهائي (اللوحة + الصوت المدمج) — يُستخدم للتسجيل وللبث المباشر
+  stream() {
+    if (this.out) return this.out;
     const out = this.c.captureStream(30);
     const audios = [this.mic, this.screen].filter((s) => s && s.getAudioTracks().length);
     if (audios.length) {
@@ -147,6 +149,10 @@ export class Studio {
       audios.forEach((s) => this.ac.createMediaStreamSource(s).connect(dest));
       dest.stream.getAudioTracks().forEach((t) => out.addTrack(t));
     }
+    return (this.out = out);
+  }
+  start() {
+    const out = this.stream();
     const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
     this.chunks = []; this.rec = new MediaRecorder(out, { mimeType: type, videoBitsPerSecond: 2_500_000 });
     this.rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
@@ -164,6 +170,7 @@ export class Studio {
   }
   close() {
     cancelAnimationFrame(this.raf); [this.screen, this.cam, this.mic].forEach((s) => s?.getTracks().forEach((t) => t.stop()));
+    this.out?.getTracks().forEach((t) => t.stop()); this.out = null;
     this.screen = this.cam = this.mic = this.sv = this.cv = null; this.ac?.close(); this.ac = null; this.rec = null;
   }
 }

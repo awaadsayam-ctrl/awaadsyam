@@ -38,3 +38,7 @@ export const CLOUDINARY = { cloudName: "jynyhrjg", uploadPreset: "awaadsyam_uplo
 
 // 7) مفتاح reCAPTCHA v3 (عام) لحماية المساعد الذكي عبر Firebase App Check
 export const RECAPTCHA_SITE_KEY = "6LeP90UuAAAAAIh2bbYEzYlA59Ch7xrV5vvx27dU"; // Fraud Defense (reCAPTCHA Enterprise)
+
+// 8) خوادم TURN اختيارية للبث المباشر (لتحسين الاتصال على بعض شبكات الموبايل). مثال:
+//    [{ urls: "turn:global.relay.metered.ca:80", username: "...", credential: "..." }]
+export const TURN_SERVERS = [];

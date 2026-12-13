@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>البث المباشر | عواد صيام</title>
+<link rel="icon" href="assets/img/favicon-32.png">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="assets/css/style.css?v=10">
+</head>
+<body class="live-page">
+<main class="app wrap-wide">
+  <div class="live-top"><a href="#" id="back" class="muted"><i class="fa-solid fa-arrow-right"></i> رجوع</a><h1 id="lTitle">…</h1><span class="live-badge" id="lBadge" hidden><span></span> LIVE</span><span class="pill" id="lTimer" hidden>00:00</span></div>
+  <div class="live-grid">
+    <div class="live-stage">
+      <div class="stage" id="stage">
+        <canvas id="hostCanvas" hidden></canvas>
+        <video id="vid" playsinline autoplay muted hidden></video>
+        <div class="wm" id="wm" hidden></div>
+        <div class="st-empty" id="waiting"><i class="fa-solid fa-tower-broadcast"></i><h3 id="wTitle">البث لسه ما بدأش</h3><p id="wSub" class="muted"></p></div>
+        <button class="unmute" id="unmute" hidden><i class="fa-solid fa-volume-high"></i> اضغط لتشغيل الصوت</button>
+        <button class="fs-btn" id="fsBtn" title="ملء الشاشة"><i class="fa-solid fa-expand"></i></button>
+      </div>
+      <div class="live-controls" id="controls"></div>
+    </div>
+    <aside class="live-side">
+      <div class="side-tabs"><button class="on" data-st="chat"><i class="fa-solid fa-comments"></i> الشات</button><button data-st="people"><i class="fa-solid fa-users"></i> الحضور <b id="vCount">0</b></button></div>
+      <div class="side-body" data-sb="chat"><div class="chat-msgs" id="chatMsgs"><p class="muted center">الشات هيظهر هنا وقت البث</p></div>
+        <form class="chat-form" id="chatForm"><input placeholder="اكتب رسالتك…" maxlength="400" autocomplete="off"><button class="ai-send"><i class="fa-solid fa-paper-plane"></i></button></form></div>
+      <div class="side-body" data-sb="people" hidden><div id="people"><p class="muted center">قائمة الحضور بتظهر للمعلم</p></div></div>
+    </aside>
+  </div>
+</main>
+
+<script type="module">
+  import { db, isTeacherEmail } from "./assets/js/db.js";
+  import { $, $$, esc, toast, fmtDate, planLevel, planName, hardenPage } from "./assets/js/ui.js";
+  import { Studio, uploadVideo, compressVideo, fmtDur } from "./assets/js/media.js";
+  import { Broadcaster, Viewer, watchChat, sendChat } from "./assets/js/live.js";
+  import { confetti } from "./assets/js/fx.js";
+
+  const id = new URLSearchParams(location.search).get("id");
+  const user = await db.me(); if (!user) location.href = "login.html";
+  let isHost = isTeacherEmail(user.email), staff = null, profile = null;
+  if (!isHost) { staff = await db.get("staff", user.email.toLowerCase()).catch(() => null); isHost = !!staff?.perms?.content; }
+  if (!isHost && !staff) profile = await db.get("profiles", user.id);
+  const myName = isHost ? (staff?.name || "مستر عواد") : profile?.name || user.name || "طالب";
+  $("#back").href = isHost ? "teacher.html#live" : "student.html#live";
+  let L = await db.get("live", id);
+  if (!L) { $("#lTitle").textContent = "الحصة غير موجودة"; throw 0; }
+  $("#lTitle").textContent = L.title;
+  hardenPage();
+
+  // ---------------- الشات والحضور
+  let chatUnsub = null, session = L.liveSession || "";
+  const renderChat = (rows) => {
+    const box = $("#chatMsgs"); const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    box.innerHTML = rows.length ? rows.map((m) => `<div class="cmsg ${m.role === "teacher" ? "t" : ""} ${m.uid === user.id ? "me" : ""}"><b>${esc(m.name)}${m.role === "teacher" ? ' <i class="fa-solid fa-circle-check"></i>' : ""}</b><span>${esc(m.text)}</span></div>`).join("") : '<p class="muted center">لسه مفيش رسايل… قول أهلًا 👋</p>';
+    if (near) box.scrollTop = box.scrollHeight;
+  };
+  const startChat = async (s) => { chatUnsub?.(); session = s; chatUnsub = await watchChat(id, s, renderChat); };
+  $("#chatForm").onsubmit = async (e) => {
+    e.preventDefault(); const inp = $("input", e.target), t = inp.value.trim(); if (!t || !session) return;
+    inp.value = ""; try { await sendChat(id, session, user, myName, t, isHost ? "teacher" : "student"); } catch (err) { toast(err.message, "err"); }
+  };
+  $$(".side-tabs button").forEach((b) => (b.onclick = () => { $$(".side-tabs button").forEach((x) => x.classList.toggle("on", x === b)); $$("[data-sb]").forEach((p) => (p.hidden = p.dataset.sb !== b.dataset.st)); }));
+  $("#fsBtn").onclick = () => (document.fullscreenElement ? document.exitFullscreen() : $("#stage").requestFullscreen?.());
+  let tick = null; const startTimer = (from) => { clearInterval(tick); $("#lTimer").hidden = false; tick = setInterval(() => { const s = Math.max(0, Math.floor((Date.now() - new Date(from)) / 1000)); $("#lTimer").textContent = `${String(Math.floor(s / 3600)).padStart(2, "0")}:${String(Math.floor(s / 60) % 60).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`; }, 1000); };
+
+  // ===================================================== المعلم
+  if (isHost) {
+    const studio = new Studio($("#hostCanvas")); let bc = null, recOn = true, mode = "screen+cam";
+    const ctl = (html) => ($("#controls").innerHTML = html);
+    const idle = () => {
+      $("#waiting").hidden = false; $("#hostCanvas").hidden = true; $("#wTitle").textContent = "جاهز تبدأ البث؟"; $("#wSub").textContent = "اختار طريقة البث ودوس «ابدأ البث». الطلاب هيدخلوا من صفحة اللايف عندهم.";
+      ctl(`<div class="st-modes row3">
+          <button class="${mode === "screen+cam" ? "on" : ""}" data-mode="screen+cam"><i class="fa-solid fa-display"></i><b>الشاشة + الكاميرا</b></button>
+          <button class="${mode === "screen" ? "on" : ""}" data-mode="screen"><i class="fa-solid fa-desktop"></i><b>الشاشة فقط</b></button>
+          <button class="${mode === "cam" ? "on" : ""}" data-mode="cam"><i class="fa-solid fa-camera"></i><b>الكاميرا فقط</b></button></div>
+        <div class="ctl-row"><label class="st-opt"><input type="checkbox" id="recChk" ${recOn ? "checked" : ""}> <span>تسجيل البث ورفعه للطلاب بعد ما يخلص</span></label>
+        <button class="btn danger xl" id="goLive"><i class="fa-solid fa-tower-broadcast"></i> ابدأ البث</button></div>`);
+      $$("#controls [data-mode]").forEach((b) => (b.onclick = () => { mode = b.dataset.mode; idle(); }));
+      $("#recChk").onchange = (e) => (recOn = e.target.checked);
+      $("#goLive").onclick = goLive;
+    };
+    async function goLive() {
+      if (mode !== "cam" && !navigator.mediaDevices?.getDisplayMedia) return toast("بث الشاشة محتاج متصفح كمبيوتر زي Chrome أو Edge", "err");
+      try { await studio.open(mode, { mic: true }); } catch { studio.close(); return toast("لازم تسمح بالوصول للشاشة/الكاميرا/المايك", "err"); }
+      studio.onScreenEnd = () => endLive();
+      const stream = studio.stream(); const s = Math.random().toString(36).slice(2, 10); const now = new Date().toISOString();
+      await db.update("live", id, { liveStatus: "live", liveSession: s, liveStartedAt: now });
+      bc = new Broadcaster(id, stream, { onViewers: renderPeople }); await bc.start(s); await startChat(s);
+      if (recOn) studio.start();
+      $("#waiting").hidden = true; $("#hostCanvas").hidden = false; $("#lBadge").hidden = false; startTimer(now);
+      ctl(`<div class="ctl-row"><span class="muted"><i class="fa-solid fa-circle-info"></i> سيب الصفحة دي مفتوحة طول البث. ${recOn ? "البث بيتسجّل 🎥" : ""}</span>
+        <button class="btn navy xl" id="endLive"><i class="fa-solid fa-stop"></i> إنهاء البث</button></div>`);
+      $("#endLive").onclick = () => confirm("إنهاء البث لكل الطلاب؟") && endLive();
+      window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = ""; };
+      toast("أنت على الهواء الآن 🔴");
+    }
+    let lastCount = -1;
+    function renderPeople(list) {
+      const live = list.filter((x) => x.state === "connected");
+      $("#vCount").textContent = live.length;
+      if (live.length !== lastCount) { lastCount = live.length; db.update("live", id, { viewers: live.length }).catch(() => {}); }
+      $("#people").innerHTML = list.length ? list.sort((a, b) => (b.hand ? 1 : 0) - (a.hand ? 1 : 0)).map((p) => `<div class="person"><span class="av">${esc((p.name || "?")[0])}</span><span>${esc(p.name)}</span>
+        ${p.hand ? '<span class="hand">✋</span>' : ""}<small class="st ${p.state}">${{ connected: "متصل", connecting: "بيتصل…", new: "بيتصل…", failed: "انقطع", disconnected: "ضعيف" }[p.state] || p.state}</small></div>`).join("") : '<p class="muted center">لسه محدش دخل</p>';
+      const hands = list.filter((p) => p.hand).length; $("[data-st=people]").classList.toggle("ping", hands > 0);
+    }
+    async function endLive() {
+      window.onbeforeunload = null; clearInterval(tick); bc?.stop();
+      const blob = recOn ? await studio.stop() : null; studio.close();
+      await db.update("live", id, { liveStatus: "ended", liveEndedAt: new Date().toISOString(), viewers: 0 });
+      $("#lBadge").hidden = true; $("#hostCanvas").hidden = true; $("#waiting").hidden = false; $("#wTitle").textContent = "انتهى البث ✓";
+      if (!blob) { $("#wSub").textContent = ""; ctl(`<a class="btn light" href="teacher.html#live">رجوع للوحة التحكم</a>`); return; }
+      $("#wSub").textContent = "جاري تجهيز التسجيل ورفعه للطلاب…";
+      ctl(`<div class="upbar" style="width:100%"><div class="bar"><i id="upI" style="width:0"></i></div><small id="upT">جاري ضغط التسجيل…</small></div>`);
+      try {
+        const cz = await compressVideo(blob, (p) => { $("#upI").style.width = p + "%"; $("#upT").textContent = `جاري ضغط التسجيل… ${p}%`; });
+        const up = await uploadVideo(cz.blob, (p) => { $("#upI").style.width = p + "%"; $("#upT").textContent = `جاري رفع التسجيل… ${p}%`; });
+        await db.update("live", id, { recId: up.videoId, recUrl: up.videoUrl, recDur: up.duration });
+        $("#wSub").textContent = "التسجيل اترفع وبقى متاح للطلاب في صفحة اللايف 🎉"; confetti();
+        ctl(`<a class="btn shine" href="teacher.html#live">رجوع للوحة التحكم</a>`);
+      } catch (err) {
+        toast(err.message, "err"); $("#wSub").textContent = "تعذّر رفع التسجيل، نزّله على جهازك وارفعه من تعديل الحصة.";
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "live-recording.webm"; a.className = "btn light"; a.textContent = "تنزيل التسجيل"; $("#controls").replaceChildren(a);
+      }
+    }
+    if (L.liveStatus === "live") { await db.update("live", id, { liveStatus: "ended" }); L.liveStatus = "ended"; }
+    idle();
+  }
+
+  // ===================================================== الطالب
+  else {
+    const sub = await db.get("subscriptions", user.id);
+    if (planLevel(sub) < Number(L.minPlan || 1)) {
+      $("#wTitle").textContent = "الحصة دي متاحة لباقة " + planName(L.minPlan) + " وما فوق";
+      $("#wSub").innerHTML = '<a class="btn shine" href="student.html#subscribe">رقّي باقتك</a>'; $("#chatForm").hidden = true; throw 0;
+    }
+    const vid = $("#vid"), wm = $("#wm");
+    wm.textContent = `${myName} • ${profile?.phone || ""}`;
+    setInterval(() => { wm.style.top = 8 + Math.random() * 75 + "%"; wm.style.left = 5 + Math.random() * 60 + "%"; }, 3500);
+    let handUp = false;
+    const viewer = new Viewer(id, user, myName, {
+      onStream: (s) => { vid.srcObject = s; vid.hidden = false; wm.hidden = false; $("#waiting").hidden = true; vid.muted = true; vid.play().catch(() => {}); $("#unmute").hidden = false; },
+      onState: (st) => { if (st === "connecting") { $("#waiting").hidden = false; $("#wTitle").textContent = "جاري الاتصال بالبث…"; $("#wSub").textContent = ""; } },
+    });
+    $("#unmute").onclick = () => { vid.muted = false; vid.play(); $("#unmute").hidden = true; };
+    const ctlStudent = () => ($("#controls").innerHTML = `<div class="ctl-row"><button class="btn ${handUp ? "shine" : "light"}" id="handBtn">✋ ${handUp ? "نزّل إيدك" : "ارفع إيدك"}</button><span class="muted" id="lvInfo"></span></div>`,
+      $("#handBtn").onclick = async () => { handUp = !handUp; await viewer.hand(handUp); ctlStudent(); });
+    let joined = "";
+    await db.watchDoc("live", id, async (d) => {
+      if (!d) return; L = d;
+      if (d.liveStatus === "live" && d.liveSession && joined !== d.liveSession) {
+        joined = d.liveSession; $("#lBadge").hidden = false; startTimer(d.liveStartedAt); await startChat(d.liveSession); ctlStudent(); viewer.connect(d.liveSession);
+      }
+      if (d.liveStatus === "live" && $("#lvInfo")) $("#lvInfo").textContent = d.viewers ? `👀 ${d.viewers} بيتفرجوا` : "";
+      if (d.liveStatus !== "live") {
+        if (joined) { viewer.close(); joined = ""; vid.hidden = true; wm.hidden = true; $("#unmute").hidden = true; $("#lBadge").hidden = true; clearInterval(tick); $("#lTimer").hidden = true; }
+        $("#waiting").hidden = false; $("#controls").innerHTML = "";
+        if (d.liveStatus === "ended") { $("#wTitle").textContent = "البث انتهى"; $("#wSub").innerHTML = d.recId ? '<a class="btn shine" href="student.html#live">شاهد التسجيل</a>' : "التسجيل هينزل قريبًا في صفحة اللايف."; }
+        else { $("#wTitle").textContent = "البث لسه ما بدأش"; $("#wSub").textContent = "موعد الحصة: " + fmtDate(d.startsAt, true) + " — الصفحة هتشتغل لوحدها أول ما المستر يبدأ"; }
+      }
+    });
+    addEventListener("pagehide", () => joined && viewer.close());
+  }
+</script>
+</body>
+</html>

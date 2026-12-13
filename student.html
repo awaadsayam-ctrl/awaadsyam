@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=9">
+<link rel="stylesheet" href="assets/css/style.css?v=10">
 </head>
 <body>
 <main class="app wrap">
@@ -163,13 +163,14 @@
 
   // ---------------- اللايف
   function liveItem(v) {
-    const ok = can(v), start = new Date(v.startsAt), past = start < new Date(Date.now() - 2 * 36e5);
-    const soon = !past && start - new Date() < 30 * 6e4;
+    const ok = can(v), start = new Date(v.startsAt), on = v.liveStatus === "live";
+    const past = !on && (v.liveStatus === "ended" || start < new Date(Date.now() - 3 * 36e5));
     let act = lockedBadge(v.minPlan);
-    if (ok) act = past ? (v.recordingUrl || v.recId ? `<button class="btn sm light" data-rec="${v.id}">التسجيل</button>` : `<span class="pill">انتهت</span>`)
-      : v.link ? (soon ? `<a class="btn sm" href="${esc(v.link)}" target="_blank" rel="noopener">ادخل الآن</a>` : `<span class="pill gold">يفتح قبل الموعد بنصف ساعة</span>`) : `<span class="pill">الرابط قريبًا</span>`;
-    return `<div class="item ${ok ? "" : "locked"}"><div class="ic" style="${past ? "" : "background:var(--red);color:#fff"}"><i class="fa-solid fa-tower-broadcast"></i></div>
-      <div class="tx"><h4>${esc(v.title)}</h4><small>${fmtDate(v.startsAt, true)}</small></div>${act}</div>`;
+    if (ok) act = on ? `<a class="btn sm danger" href="live.html?id=${encodeURIComponent(v.id)}"><span class="live-dot" style="display:inline-block;margin-inline-end:.3rem"></span> ادخل البث الآن</a>`
+      : past ? (v.recordingUrl || v.recId ? `<button class="btn sm light" data-rec="${v.id}"><i class="fa-solid fa-play"></i> التسجيل</button>` : `<span class="pill">انتهت</span>`)
+      : `<a class="btn sm light" href="live.html?id=${encodeURIComponent(v.id)}">صفحة البث</a>`;
+    return `<div class="item ${ok ? "" : "locked"}"><div class="ic" style="${on ? "background:var(--red);color:#fff" : ""}"><i class="fa-solid fa-tower-broadcast"></i></div>
+      <div class="tx"><h4>${esc(v.title)} ${on ? '<span class="pill no">LIVE</span>' : ""}</h4><small>${fmtDate(v.startsAt, true)}</small></div>${act}</div>`;
   }
   live.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   $("#liveList").innerHTML = live.length ? live.map(liveItem).join("") : `<div class="empty">لا توجد حصص لايف بعد</div>`;
