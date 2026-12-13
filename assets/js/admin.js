@@ -162,7 +162,7 @@ export async function initAdmin(ctx) {
     box.innerHTML = `
       <div class="card"><h3><i class="fa-solid fa-sliders gold"></i> عام</h3><div class="row">
         <div class="field"><label>العملة</label><input id="sCur" value="${esc(ST.currency)}"></div>
-        <div class="field"><label>رقم واتساب (دولي بدون + مثال 9665XXXXXXXX)</label><input id="sWa" class="ltr" value="${esc(ST.whatsapp || "")}"></div></div></div>
+        <div class="field"><label>رقم واتساب (دولي بدون + مثال 201XXXXXXXXX)</label><input id="sWa" class="ltr" value="${esc(ST.whatsapp || "")}"></div></div></div>
       <div class="section-title"><h2>الباقات والأسعار</h2></div>
       <div class="grid">${[1, 2, 3].map(planCard).join("")}</div>
       <div class="card" style="margin-top:1.2rem"><h3><i class="fa-solid fa-tags gold"></i> خصم الاشتراك لعدة شهور (%)</h3><div class="row">
@@ -188,13 +188,13 @@ export async function initAdmin(ctx) {
       const durations = Object.fromEntries($$("[data-dur]", box).map((i) => [i.dataset.dur, Number(i.value) || 0]));
       const methods = $$(".method", box).map((r) => ({ label: $("[data-m=label]", r).value.trim(), details: $("[data-m=details]", r).value.trim() })).filter((x) => x.label);
       e.target.disabled = true;
-      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "ريال", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
+      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "جنيه", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
           ai: { enabled: $("#aiOn").checked, dailyLimit: Number($("#aiLimit").value) || 40, extra: $("#aiExtra").value.trim() } });
         toast("تم حفظ الإعدادات، وظهرت على الموقع ✓"); confetti(60); renderFinance(); } catch (err) { toast(err.message, "err"); } finally { e.target.disabled = false; }
     };
   }
   function methodRow(m) {
-    return `<div class="method"><div class="row"><div class="field"><label>طريقة الدفع</label><input data-m="label" value="${esc(m.label || "")}" placeholder="مثال: تحويل بنكي - الراجحي / STC Pay / فودافون كاش"></div>
+    return `<div class="method"><div class="row"><div class="field"><label>طريقة الدفع</label><input data-m="label" value="${esc(m.label || "")}" placeholder="مثال: فودافون كاش / إنستاباي / تحويل بنكي"></div>
       <div class="field"><label>البيانات (اسم المستفيد، الآيبان، الرقم...)</label><textarea data-m="details" rows="2">${esc(m.details || "")}</textarea></div></div>
       <button type="button" class="btn sm danger del-method"><i class="fa-solid fa-trash"></i> حذف</button></div>`;
   }

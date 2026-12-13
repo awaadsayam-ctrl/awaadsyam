@@ -14,7 +14,7 @@
     <div class="grid"><div class="card"><h3>اشتراكات تنتهي خلال 5 أيام</h3><div id="ovExpiring"></div></div>
     <div class="card"><h3>آخر نتائج الاختبارات</h3><div id="ovResults"></div></div></div></section>
   <section data-panel="students">
-    <div class="section-title"><h2>الطلاب والاشتراكات</h2><input id="search" placeholder="بحث بالاسم أو الجوال" style="max-width:280px"></div>
+    <div class="section-title"><h2>الطلاب والاشتراكات</h2><input id="search" placeholder="بحث بالاسم أو الموبايل" style="max-width:280px"></div>
     <div class="table-wrap"><table id="stTable"></table></div></section>
   <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><button class="btn" data-new="lessons"><i class="fa-solid fa-plus"></i> درس جديد</button></div><div id="list-lessons"></div></section>
   <section data-panel="studio">
@@ -105,7 +105,7 @@
     const students = S.profiles.filter((p) => p.role === "student" && (!q || p.name.includes(q) || (p.phone || "").includes(q)))
       .sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || ""));
     const subOf = (id) => S.subscriptions.find((s) => s.id === id);
-    $("#stTable").innerHTML = `<tr><th>الطالب</th><th>الجوال</th><th>المرحلة</th><th>الاشتراك</th><th>الدروس</th><th>المتوسط</th><th>ولي الأمر</th><th></th></tr>` +
+    $("#stTable").innerHTML = `<tr><th>الطالب</th><th>الموبايل</th><th>المرحلة</th><th>الاشتراك</th><th>الدروس</th><th>المتوسط</th><th>ولي الأمر</th><th></th></tr>` +
       (students.length ? students.map((p) => {
         const s = subOf(p.id), l = planLevel(s);
         const res = S.results.filter((r) => r.studentId === p.id);

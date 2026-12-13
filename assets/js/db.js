@@ -44,7 +44,7 @@ const fbErr = (e) => {
 };
 
 // ---------------------------------------------------------------- Demo
-const KEY = "awad_demo_v2";
+const KEY = "awad_demo_v3";
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function seed() {
   const now = Date.now(), day = 864e5;
@@ -74,8 +74,8 @@ function seed() {
     users,
     session: null,
     profiles: [
-      { id: "s1", name: "أحمد محمد", phone: "0500000001", role: "student", grade: "الأول الثانوي", parentId: "p1", createdAt: iso(-20 * day) },
-      { id: "p1", name: "محمد علي", phone: "0500000002", role: "parent", createdAt: iso(-20 * day) },
+      { id: "s1", name: "أحمد محمد", phone: "01000000001", role: "student", grade: "الأول الثانوي", parentId: "p1", createdAt: iso(-20 * day) },
+      { id: "p1", name: "محمد علي", phone: "01000000002", role: "parent", createdAt: iso(-20 * day) },
     ],
     subscriptions: [{ id: "s1", plan: 2, expiresAt: iso(25 * day), updatedAt: iso(-5 * day) }],
     lessons,
@@ -95,25 +95,25 @@ function seed() {
       { id: "s1_l1", studentId: "s1", parentId: "p1", lessonId: "l1", watchedAt: iso(-4 * day) },
       { id: "s1_l2", studentId: "s1", parentId: "p1", lessonId: "l2", watchedAt: iso(-2 * day) },
     ],
-    settings: [{ id: "site", currency: "ريال", whatsapp: "966500000000",
-      plans: { 1: { key: "basic", name: "الأساسية", price: 99, features: ["فيديوهات الشرح المسجّلة", "اختبارات الدروس بتصحيح فوري", "لوحة متابعة الطالب", "حساب ولي الأمر"] },
-               2: { key: "gold", name: "الذهبية", price: 149, popular: true, features: ["كل مميزات الأساسية", "حصص البث المباشر", "المذكرات الرقمية", "تسجيلات اللايف"] },
-               3: { key: "vip", name: "VIP", price: 249, features: ["كل مميزات الذهبية", "مذكرة مطبوعة", "متابعة شخصية من المستر", "أولوية الرد على الأسئلة"] } },
+    settings: [{ id: "site", currency: "جنيه", whatsapp: "201000000000",
+      plans: { 1: { key: "basic", name: "الأساسية", price: 250, features: ["فيديوهات الشرح المسجّلة", "اختبارات الدروس بتصحيح فوري", "لوحة متابعة الطالب", "حساب ولي الأمر"] },
+               2: { key: "gold", name: "الذهبية", price: 350, popular: true, features: ["كل مميزات الأساسية", "حصص البث المباشر", "المذكرات الرقمية", "تسجيلات اللايف"] },
+               3: { key: "vip", name: "VIP", price: 500, features: ["كل مميزات الذهبية", "مذكرة مطبوعة", "متابعة شخصية من المستر", "أولوية الرد على الأسئلة"] } },
       durations: { 1: 0, 3: 10, 6: 15, 12: 20 },
       payment: { instructions: "حوّل قيمة الاشتراك على إحدى طرق الدفع، وارفع صورة الإيصال، وهيتم تفعيل اشتراكك خلال 24 ساعة.",
-        methods: [{ label: "تحويل بنكي - بنك الراجحي", details: "اسم المستفيد: عواد صيام\nالآيبان: SA00 0000 0000 0000 0000 0000" }, { label: "STC Pay", details: "05xxxxxxxx" }] } }],
+        methods: [{ label: "فودافون كاش", details: "010xxxxxxxx\nباسم: عواد صيام" }, { label: "إنستاباي InstaPay", details: "awaadsyam@instapay" }] } }],
     staff: [{ id: "assistant@demo.com", email: "assistant@demo.com", name: "سعيد المساعد", role: "assistant", perms: { students: true, subs: true }, createdAt: iso(-10 * day) }],
     payments: [
-      { id: "pay1", studentId: "s1", studentName: "أحمد محمد", amount: 149, method: "STC Pay", plan: 2, months: 1, date: mAgo(2), note: "" },
-      { id: "pay2", studentId: "s1", studentName: "أحمد محمد", amount: 149, method: "STC Pay", plan: 2, months: 1, date: mAgo(1), note: "" },
-      { id: "pay3", studentId: "s1", studentName: "أحمد محمد", amount: 149, method: "تحويل بنكي - بنك الراجحي", plan: 2, months: 1, date: iso(-5 * day), note: "" },
-      { id: "pay4", studentId: "x", studentName: "طالب سابق", amount: 249, method: "نقدي", plan: 3, months: 1, date: mAgo(3), note: "" },
+      { id: "pay1", studentId: "s1", studentName: "أحمد محمد", amount: 350, method: "فودافون كاش", plan: 2, months: 1, date: mAgo(2), note: "" },
+      { id: "pay2", studentId: "s1", studentName: "أحمد محمد", amount: 350, method: "فودافون كاش", plan: 2, months: 1, date: mAgo(1), note: "" },
+      { id: "pay3", studentId: "s1", studentName: "أحمد محمد", amount: 350, method: "إنستاباي InstaPay", plan: 2, months: 1, date: iso(-5 * day), note: "" },
+      { id: "pay4", studentId: "x", studentName: "طالب سابق", amount: 500, method: "نقدي", plan: 3, months: 1, date: mAgo(3), note: "" },
     ],
     expenses: [
-      { id: "ex1", title: "اشتراك Zoom", category: "اشتراكات وبرامج", amount: 55, date: mAgo(1, 2), note: "" },
-      { id: "ex2", title: "إعلانات إنستجرام", category: "تسويق", amount: 200, date: iso(-3 * day), note: "" },
+      { id: "ex1", title: "اشتراك Zoom", category: "اشتراكات وبرامج", amount: 300, date: mAgo(1, 2), note: "" },
+      { id: "ex2", title: "إعلانات إنستجرام", category: "تسويق", amount: 1000, date: iso(-3 * day), note: "" },
     ],
-    payRequests: [{ id: "rq1", studentId: "s1", studentName: "أحمد محمد", phone: "0500000001", parentId: "p1", plan: 3, months: 3, amount: 597, method: "STC Pay", receiptUrl: "", note: "ترقية لباقة VIP", status: "pending", createdAt: iso(-0.2 * day) }],
+    payRequests: [{ id: "rq1", studentId: "s1", studentName: "أحمد محمد", phone: "01000000001", parentId: "p1", plan: 3, months: 3, amount: 1350, method: "فودافون كاش", receiptUrl: "", note: "ترقية لباقة VIP", status: "pending", createdAt: iso(-0.2 * day) }],
     results: [{ id: "r1", studentId: "s1", parentId: "p1", examId: "e1", examTitle: "اختبار الوحدة الأولى", score: 3, total: 4, answers: "[]", createdAt: iso(-1 * day) }],
   };
 }

@@ -184,7 +184,7 @@
 
   // ---------------- حسابي
   $("#accInfo").innerHTML = `<h3><i class="fa-solid fa-id-card gold"></i> بياناتي</h3>
-    <p>الاسم: <b>${esc(profile.name)}</b><br>الجوال: <b class="ltr" style="display:inline-block">${esc(profile.phone)}</b><br>المرحلة: <b>${esc(profile.grade || "—")}</b><br>البريد: <b>${esc(user.email)}</b><br>
+    <p>الاسم: <b>${esc(profile.name)}</b><br>الموبايل: <b class="ltr" style="display:inline-block">${esc(profile.phone)}</b><br>المرحلة: <b>${esc(profile.grade || "—")}</b><br>البريد: <b>${esc(user.email)}</b><br>
     الباقة: <b class="gold">${planName(level)}</b></p>`;
   const showParent = () => { $("#parentState").innerHTML = profile.parentId ? `<p class="pill ok" style="margin-bottom:.8rem">✓ حسابك مربوط بولي الأمر</p>` : ""; $("#linkForm button").textContent = profile.parentId ? "تغيير ولي الأمر" : "ربط"; };
   showParent();

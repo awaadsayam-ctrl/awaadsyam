@@ -17,11 +17,11 @@ export const firebaseConfig = {
 //    يجب كتابة نفس البريد في ملف firestore.rules أيضًا.
 export const TEACHER_EMAILS = ["awaadsayam@gmail.com"];
 
-// 3) رقم واتساب الاشتراك (بالصيغة الدولية بدون + أو أصفار، مثال: 9665XXXXXXXX). اتركه فارغًا لإخفاء الزر.
+// 3) رقم واتساب الاشتراك (بالصيغة الدولية بدون + أو أصفار، مثال: 201XXXXXXXXX). اتركه فارغًا لإخفاء الزر.
 export const WHATSAPP = "";
 
 // 4) الباقات وأسعارها الشهرية. اترك السعر فارغًا ليظهر "يُحدد قريبًا".
-export const CURRENCY = "ريال";
+export const CURRENCY = "جنيه";
 export const PLANS = {
   1: { key: "basic", name: "الأساسية", price: "", features: ["فيديوهات الشرح المسجّلة", "اختبارات الدروس بتصحيح فوري", "لوحة متابعة الطالب", "حساب ولي الأمر"] },
   2: { key: "gold",  name: "الذهبية",  price: "", popular: true, features: ["كل مميزات الأساسية", "حصص البث المباشر", "المذكرات الرقمية", "تسجيلات اللايف"] },
