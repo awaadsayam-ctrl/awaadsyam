@@ -70,6 +70,28 @@ service cloud.firestore {
     }
     match /exams/{id}   { allow read: if signedIn(); allow write: if can('exams'); }
 
+    // ---------- الواجبات وتسليماتها ----------
+    match /homework/{id} { allow read: if signedIn(); allow write: if can('exams'); }
+    match /homeworkSubs/{id} {
+      allow read: if can('exams') || can('students') || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));
+      allow create: if signedIn() && request.resource.data.studentId == me() && request.resource.data.status != 'reviewed';
+      allow update: if can('exams') || (signedIn() && resource.data.studentId == me() && resource.data.status != 'reviewed'
+                       && request.resource.data.studentId == me() && request.resource.data.status != 'reviewed');
+      allow delete: if can('exams');
+    }
+
+    // ---------- الماسنجر الداخلي ----------
+    match /conversations/{uid} {
+      allow read, create, update: if can('messages') || (signedIn() && uid == me());
+      allow delete: if can('messages');
+      match /msgs/{m} {
+        allow read: if can('messages') || (signedIn() && uid == me());
+        allow create: if (signedIn() && uid == me() && request.resource.data.from == 'user')
+                      || (can('messages') && request.resource.data.from == 'teacher');
+        allow delete: if can('messages');
+      }
+    }
+
     // ---------- تقدّم الطالب ونتائجه ----------
     match /progress/{id} {
       allow read: if can('students') || (signedIn() && (resource.data.studentId == me() || resource.data.parentId == me()));

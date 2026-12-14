@@ -6,20 +6,32 @@ export const PERMS = {
   students: "عرض الطلاب ونتائجهم",
   subs: "تفعيل الاشتراكات وطلبات الدفع",
   content: "الدروس والمذكرات واللايف والاستوديو",
-  exams: "الاختبارات",
+  exams: "الاختبارات والواجبات",
+  messages: "الرسائل مع الطلاب وأولياء الأمور",
   finance: "الماليات (إيرادات ومصروفات)",
   settings: "إعدادات الموقع والباقات والدفع",
   staff: "إدارة فريق العمل والصلاحيات",
 };
 export const ROLES = {
   admin: { name: "مدير", perms: Object.keys(PERMS) },
-  teacher: { name: "معلم", perms: ["content", "exams", "students"] },
-  assistant: { name: "مساعد", perms: ["students", "subs"] },
+  teacher: { name: "معلم", perms: ["content", "exams", "students", "messages"] },
+  assistant: { name: "مساعد", perms: ["students", "subs", "messages"] },
   accountant: { name: "محاسب", perms: ["finance", "subs", "students"] },
 };
 export const ALL_PERMS = Object.fromEntries(Object.keys(PERMS).map((k) => [k, true]));
 
+// مميزات يمكن ربطها بكل باقة
+export const PERKS = { live: "حصص البث المباشر", notes: "المذكرات", homework: "الواجبات", ai: "المساعد الذكي", messages: "مراسلة المعلم" };
+export const DEFAULT_GRADES = [
+  { id: "g7", name: "الأول الإعدادي" }, { id: "g8", name: "الثاني الإعدادي" }, { id: "g9", name: "الثالث الإعدادي" },
+  { id: "g10", name: "الأول الثانوي" }, { id: "g11", name: "الثاني الثانوي" }, { id: "g12", name: "الثالث الثانوي" },
+];
+export const DEFAULT_CATEGORIES = ["قواعد Grammar", "مفردات Vocabulary", "قراءة Reading", "كتابة Writing", "استماع Listening", "مراجعة وامتحانات"];
+const DEFAULT_PERKS = { 1: { homework: true, messages: true }, 2: { live: true, notes: true, homework: true, ai: true, messages: true }, 3: { live: true, notes: true, homework: true, ai: true, messages: true } };
+
 export const DEFAULTS = {
+  grades: DEFAULT_GRADES,
+  categories: DEFAULT_CATEGORIES,
   currency: CURRENCY,
   whatsapp: WHATSAPP,
   plans: JSON.parse(JSON.stringify(PLANS)),
@@ -36,7 +48,10 @@ export async function getSettings(force = false) {
   let s = null;
   try { s = await db.get("settings", "site"); } catch {}
   cache = { ...DEFAULTS, ...(s || {}) };
-  cache.plans = { ...DEFAULTS.plans, ...(s?.plans || {}) };
+  cache.plans = s?.plans && Object.keys(s.plans).length ? s.plans : DEFAULTS.plans;
+  Object.entries(cache.plans).forEach(([k, p]) => { if (!p.perks) p.perks = { ...(DEFAULT_PERKS[k] || DEFAULT_PERKS[3]) }; });
+  cache.grades = s?.grades?.length ? s.grades : DEFAULT_GRADES;
+  cache.categories = s?.categories?.length ? s.categories : DEFAULT_CATEGORIES;
   cache.durations = { ...DEFAULTS.durations, ...(s?.durations || {}) };
   cache.payment = { ...DEFAULTS.payment, ...(s?.payment || {}) };
   globalThis.__PLANS = cache.plans;
@@ -54,3 +69,18 @@ export function priceFor(settings, plan, months) {
   return Math.round(p * months * (1 - d / 100));
 }
 export const money = (n, cur) => `${Number(n || 0).toLocaleString("ar-EG")} ${cur || ""}`.trim();
+
+// ---------------------------------------------------------------- الصفوف والباقات
+export const gradeName = (S, id) => S.grades.find((g) => g.id === id)?.name || "";
+// معرّف صف الطالب (يدعم الحسابات القديمة اللي محفوظ فيها اسم الصف بس)
+export function studentGradeId(S, profile) {
+  if (!profile) return "";
+  if (profile.gradeId) return profile.gradeId;
+  const n = (profile.grade || "").replace("المتوسط", "الإعدادي");
+  return S.grades.find((g) => g.name === n)?.id || "";
+}
+// هل العنصر موجّه لصف الطالب؟ (بدون صفوف محددة = للجميع)
+export const forGrade = (item, gid) => !item.grades?.length || item.grades.includes(gid);
+// هل باقة الطالب فيها الميزة دي؟
+export const hasPerk = (S, level, perk) => !!level && !!S.plans?.[level]?.perks?.[perk];
+export const gradeChips = (S, ids) => (ids?.length ? ids.map((i) => `<span class="pill gchip">${gradeName(S, i)}</span>`).join(" ") : '<span class="pill">كل الصفوف</span>');

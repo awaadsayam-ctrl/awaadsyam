@@ -44,7 +44,7 @@ const fbErr = (e) => {
 };
 
 // ---------------------------------------------------------------- Demo
-const KEY = "awad_demo_v3";
+const KEY = "awad_demo_v5";
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function seed() {
   const now = Date.now(), day = 864e5;
@@ -74,7 +74,7 @@ function seed() {
     users,
     session: null,
     profiles: [
-      { id: "s1", name: "أحمد محمد", phone: "01000000001", role: "student", grade: "الأول الثانوي", parentId: "p1", createdAt: iso(-20 * day) },
+      { id: "s1", name: "أحمد محمد", phone: "01000000001", role: "student", grade: "الأول الثانوي", gradeId: "g10", parentId: "p1", createdAt: iso(-20 * day) },
       { id: "p1", name: "محمد علي", phone: "01000000002", role: "parent", createdAt: iso(-20 * day) },
     ],
     subscriptions: [{ id: "s1", plan: 2, expiresAt: iso(25 * day), updatedAt: iso(-5 * day) }],
@@ -114,6 +114,19 @@ function seed() {
       { id: "ex2", title: "إعلانات إنستجرام", category: "تسويق", amount: 1000, date: iso(-3 * day), note: "" },
     ],
     payRequests: [{ id: "rq1", studentId: "s1", studentName: "أحمد محمد", phone: "01000000001", parentId: "p1", plan: 3, months: 3, amount: 1350, method: "فودافون كاش", receiptUrl: "", note: "ترقية لباقة VIP", status: "pending", createdAt: iso(-0.2 * day) }],
+    homework: [{ id: "h1", title: "واجب Unit 1: Writing & Grammar", unit: "Unit 1", minPlan: 1, category: "كتابة Writing", grades: ["g10", "g11"], dueAt: iso(3 * day), instructions: "حل الأسئلة واكتب الفقرة بعناية.", createdAt: iso(-1 * day),
+      questions: JSON.stringify([
+        { type: "correct", text: "She don't like coffee.", answer: "She doesn't like coffee.", points: 2 },
+        { type: "transform", text: "He plays football.", instruction: "Make it negative", answer: "He doesn't play football.|He does not play football.", points: 2 },
+        { type: "mcq", text: "I ___ my homework already.", options: ["have finished", "finish", "finishing"], answer: 0, points: 1 },
+        { type: "paragraph", text: "My favourite hobby", minWords: 60, maxWords: 100, hints: "what – when – why – how you feel", rubric: "Grammar 4, Vocabulary 3, Organisation 3", points: 10 },
+      ]) }],
+    homeworkSubs: [],
+    conversations: [{ id: "s1", userId: "s1", userName: "أحمد محمد", role: "student", phone: "01000000001", grade: "الأول الثانوي", lastText: "تمام يا أحمد، راجع الدرس وقولّي", lastAt: iso(-0.1 * day), lastFrom: "teacher", readUserAt: iso(-0.5 * day), readTeacherAt: iso(-0.1 * day) }],
+    "conversations/s1/msgs": [
+      { id: "m1", from: "user", name: "أحمد محمد", text: "مستر، مش فاهم الفرق بين Present Perfect و Past Simple", at: iso(-0.2 * day) },
+      { id: "m2", from: "teacher", name: "مستر عواد صيام", text: "تمام يا أحمد، راجع الدرس وقولّي", at: iso(-0.1 * day) },
+    ],
     results: [{ id: "r1", studentId: "s1", parentId: "p1", examId: "e1", examTitle: "اختبار الوحدة الأولى", score: 3, total: 4, answers: "[]", createdAt: iso(-1 * day) }],
   };
 }

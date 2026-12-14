@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>دخول المنصة | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
-<link rel="stylesheet" href="assets/css/style.css?v=12">
+<link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
 <div class="auth">
@@ -53,13 +53,14 @@
 
 <script type="module">
   import { db, DEMO, isTeacherEmail } from "./assets/js/db.js";
-  import { GRADES } from "./assets/js/config.js";
+  import { getSettings } from "./assets/js/settings.js";
   import { $, $$, toast } from "./assets/js/ui.js";
   import { particles } from "./assets/js/fx.js";
   particles(document.getElementById("pc"));
 
   let role = "student", completing = false;
-  $("#gradeSel").innerHTML = GRADES.map((g) => `<option>${g}</option>`).join("");
+  const SET = await getSettings();
+  $("#gradeSel").innerHTML = SET.grades.map((g) => `<option value="${g.id}">${g.name}</option>`).join("");
   const view = (v) => { $$("#seg button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); $("#loginForm").hidden = v !== "login"; $("#regForm").hidden = v !== "register"; };
   $$("#seg button").forEach((b) => (b.onclick = () => view(b.dataset.v)));
   $$("#roleSeg button").forEach((b) => (b.onclick = () => { role = b.dataset.v; $$("#roleSeg button").forEach((x) => x.classList.toggle("on", x === b)); $("#gradeField").hidden = role !== "student"; }));
@@ -97,7 +98,7 @@
         if (await db.get("staff", user.email.toLowerCase()).catch(() => null)) return (location.href = "teacher.html");
       }
       const profile = { name: (f.name.value.trim() || user.name), phone: f.phone.value.trim(), role, createdAt: new Date().toISOString() };
-      if (role === "student") profile.grade = f.grade.value;
+      if (role === "student") { profile.gradeId = f.grade.value; profile.grade = SET.grades.find((g) => g.id === f.grade.value)?.name || ""; }
       await db.set("profiles", profile, user.id);
       location.href = role + ".html";
     } catch (err) { toast(err.message, "err"); busy(f, false); }

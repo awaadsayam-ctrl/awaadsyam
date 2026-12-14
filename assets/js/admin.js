@@ -1,7 +1,7 @@
 // لوحة السوبر أدمن: طلبات الاشتراك، الماليات، إعدادات الموقع، فريق العمل والصلاحيات
 import { db } from "./db.js";
 import { $, $$, esc, toast, modal, fmtDate, planName } from "./ui.js";
-import { getSettings, saveSettings, priceFor, money, PERMS, ROLES } from "./settings.js";
+import { getSettings, saveSettings, priceFor, money, PERMS, ROLES, PERKS } from "./settings.js";
 import { confetti } from "./fx.js";
 
 const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -154,17 +154,26 @@ export async function initAdmin(ctx) {
   // ===================================================== الإعدادات
   function renderSettings() {
     const box = $("#setBox"); if (!box) return;
-    const planCard = (k) => { const p = ST.plans[k] || {}; return `<div class="card plan-edit" data-plan="${k}">
+    const planCard = (k, p = ST.plans[k] || {}) => `<div class="card plan-edit" data-plan="${k}">
+      <div class="plan-edit-head"><span class="lvl">المستوى ${k}</span><button type="button" class="btn sm danger del-plan" title="حذف الباقة"><i class="fa-solid fa-trash"></i></button></div>
       <div class="row"><div class="field"><label>اسم الباقة</label><input data-f="name" value="${esc(p.name || "")}"></div>
       <div class="field"><label>السعر الشهري (${esc(ST.currency)})</label><input type="number" min="0" data-f="price" value="${esc(p.price ?? "")}" placeholder="فارغ = يُحدد قريبًا"></div></div>
       <div class="field"><label>المميزات (كل ميزة في سطر)</label><textarea data-f="features" rows="4">${esc((p.features || []).join("\n"))}</textarea></div>
-      <label class="st-opt"><input type="radio" name="popular" ${p.popular ? "checked" : ""} value="${k}"> <span>تمييزها كـ «الأكثر طلبًا»</span></label></div>`; };
+      <label>مميزات الباقة داخل المنصة</label><div class="perm-chips">${Object.entries(PERKS).map(([pk, pv]) => `<label class="chipbox ${p.perks?.[pk] ? "on" : ""}"><input type="checkbox" data-perk="${pk}" ${p.perks?.[pk] ? "checked" : ""}> ${pv}</label>`).join("")}</div>
+      <label class="st-opt" style="margin-top:.6rem"><input type="radio" name="popular" ${p.popular ? "checked" : ""} value="${k}"> <span>تمييزها كـ «الأكثر طلبًا»</span></label></div>`;
     box.innerHTML = `
       <div class="card"><h3><i class="fa-solid fa-sliders gold"></i> عام</h3><div class="row">
         <div class="field"><label>العملة</label><input id="sCur" value="${esc(ST.currency)}"></div>
         <div class="field"><label>رقم واتساب (دولي بدون + مثال 201XXXXXXXXX)</label><input id="sWa" class="ltr" value="${esc(ST.whatsapp || "")}"></div></div></div>
-      <div class="section-title"><h2>الباقات والأسعار</h2></div>
-      <div class="grid">${[1, 2, 3].map(planCard).join("")}</div>
+      <div class="section-title"><h2>الباقات والأسعار ومميزاتها</h2><button class="btn sm light" id="addPlan"><i class="fa-solid fa-plus"></i> باقة جديدة</button></div>
+      <p class="muted">الباقات مترتبة بالمستوى: أي محتوى «متاح من باقة» معيّنة بيظهر لها وللباقات الأعلى منها.</p>
+      <div class="grid" id="planGrid">${Object.keys(ST.plans).sort((a, b) => a - b).map((k) => planCard(k)).join("")}</div>
+      <div class="grid" style="margin-top:1.2rem">
+        <div class="card"><h3><i class="fa-solid fa-layer-group gold"></i> الصفوف الدراسية</h3><p class="muted">عدّل أسماء الصفوف أو ضيف صف جديد. المعلم بيختار منها الفئة المستهدفة لكل شرح أو لايف أو واجب.</p>
+          <div id="gradeList">${ST.grades.map(gradeRow).join("")}</div><button type="button" class="btn sm light" id="addGrade"><i class="fa-solid fa-plus"></i> صف جديد</button></div>
+        <div class="card"><h3><i class="fa-solid fa-tags gold"></i> تصنيفات المحتوى</h3><p class="muted">زي: قواعد، مفردات، قراءة… (تصنيف في كل سطر)</p>
+          <textarea id="catList" rows="7">${esc(ST.categories.join("\n"))}</textarea></div>
+      </div>
       <div class="card" style="margin-top:1.2rem"><h3><i class="fa-solid fa-tags gold"></i> خصم الاشتراك لعدة شهور (%)</h3><div class="row">
         ${[1, 3, 6, 12].map((m) => `<div class="field"><label>${m === 1 ? "شهر" : m === 12 ? "سنة" : m + " شهور"}</label><input type="number" min="0" max="90" data-dur="${m}" value="${ST.durations[m] ?? 0}"></div>`).join("")}</div>
         <p class="muted" id="durPreview"></p></div>
@@ -179,20 +188,31 @@ export async function initAdmin(ctx) {
     const prev = () => { const p = Number(box.querySelector('[data-plan="2"] [data-f=price]').value) || 0; $("#durPreview").textContent = p ? "مثال الباقة الذهبية: " + [1, 3, 6, 12].map((m) => `${m} ش = ${money(Math.round(p * m * (1 - (Number(box.querySelector(`[data-dur="${m}"]`).value) || 0) / 100)), ST.currency)}`).join(" • ") : ""; };
     box.addEventListener("input", prev); prev();
     $("#addMethod").onclick = () => $("#methods").insertAdjacentHTML("beforeend", methodRow({}));
+    $("#addPlan").onclick = () => { const n = Math.max(0, ...$$(".plan-edit", box).map((c) => +c.dataset.plan)) + 1; $("#planGrid").insertAdjacentHTML("beforeend", planCard(n, { name: "باقة جديدة", features: [], perks: {} })); };
+    $("#addGrade").onclick = () => $("#gradeList").insertAdjacentHTML("beforeend", gradeRow({ id: "g" + Date.now().toString(36), name: "" }));
+    box.addEventListener("click", (e) => {
+      const dp = e.target.closest(".del-plan"); if (dp) { if ($$(".plan-edit", box).length <= 1) return toast("لازم باقة واحدة على الأقل", "err"); if (confirm("حذف الباقة؟ الطلاب المشتركين فيها هيفضلوا بنفس المستوى لحد انتهاء اشتراكهم.")) dp.closest(".plan-edit").remove(); }
+      const dg = e.target.closest(".del-grade"); if (dg && confirm("حذف الصف ده؟")) dg.closest(".grade-row").remove();
+    });
+    box.addEventListener("change", (e) => { if (e.target.matches("[data-perk]")) e.target.parentElement.classList.toggle("on", e.target.checked); });
     box.addEventListener("click", (e) => { const d = e.target.closest(".del-method"); if (d) d.closest(".method").remove(); });
     $("#saveSet").onclick = async (e) => {
       const plans = {};
       $$(".plan-edit", box).forEach((c) => { const k = c.dataset.plan, old = ST.plans[k] || {};
-        plans[k] = { ...old, name: $("[data-f=name]", c).value.trim() || old.name, price: $("[data-f=price]", c).value === "" ? "" : Number($("[data-f=price]", c).value),
-          features: $("[data-f=features]", c).value.split("\n").map((x) => x.trim()).filter(Boolean), popular: $("input[name=popular]", c).checked }; });
+        plans[k] = { ...old, name: $("[data-f=name]", c).value.trim() || old.name || "باقة", price: $("[data-f=price]", c).value === "" ? "" : Number($("[data-f=price]", c).value),
+          features: $("[data-f=features]", c).value.split("\n").map((x) => x.trim()).filter(Boolean), popular: $("input[name=popular]", c).checked,
+          perks: Object.fromEntries($$("[data-perk]", c).map((i) => [i.dataset.perk, i.checked])) }; });
+      const grades = $$(".grade-row", box).map((r) => ({ id: r.dataset.id, name: $("input", r).value.trim() })).filter((g) => g.name);
+      const categories = $("#catList").value.split("\n").map((x) => x.trim()).filter(Boolean);
       const durations = Object.fromEntries($$("[data-dur]", box).map((i) => [i.dataset.dur, Number(i.value) || 0]));
       const methods = $$(".method", box).map((r) => ({ label: $("[data-m=label]", r).value.trim(), details: $("[data-m=details]", r).value.trim() })).filter((x) => x.label);
       e.target.disabled = true;
-      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "جنيه", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
+      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "جنيه", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, grades, categories, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
           ai: { enabled: $("#aiOn").checked, dailyLimit: Number($("#aiLimit").value) || 40, extra: $("#aiExtra").value.trim() } });
         toast("تم حفظ الإعدادات، وظهرت على الموقع ✓"); confetti(60); renderFinance(); } catch (err) { toast(err.message, "err"); } finally { e.target.disabled = false; }
     };
   }
+  function gradeRow(g) { return `<div class="grade-row" data-id="${esc(g.id)}"><input value="${esc(g.name)}" placeholder="اسم الصف"><button type="button" class="btn sm danger del-grade"><i class="fa-solid fa-trash"></i></button></div>`; }
   function methodRow(m) {
     return `<div class="method"><div class="row"><div class="field"><label>طريقة الدفع</label><input data-m="label" value="${esc(m.label || "")}" placeholder="مثال: فودافون كاش / إنستاباي / تحويل بنكي"></div>
       <div class="field"><label>البيانات (اسم المستفيد، الآيبان، الرقم...)</label><textarea data-m="details" rows="2">${esc(m.details || "")}</textarea></div></div>

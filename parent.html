@@ -6,11 +6,12 @@
 <title>لوحة ولي الأمر | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=12">
+<link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
 <main class="app wrap">
   <section data-panel="kids"><h1 id="hello"></h1><div id="kids"></div></section>
+  <section data-panel="messages"><div class="section-title"><h2>💬 الرسائل</h2><span class="muted">تواصل مباشر مع المستر بخصوص ابنك</span></div><div id="msgBox"></div></section>
   <section data-panel="code">
     <div class="section-title"><h2>كود ولي الأمر</h2></div>
     <div class="card" style="max-width:620px">
@@ -23,16 +24,18 @@
 <script type="module">
   import { db } from "./assets/js/db.js";
   import { $, esc, toast, header, tabs, guard, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
+  import { mountMessenger } from "./assets/js/messenger.js";
 
   const { user, profile } = await guard("parent");
-  header(user, "parent", [["متابعة الأبناء", "kids"], ["كود ولي الأمر", "code"]]);
+  header(user, "parent", [["متابعة الأبناء", "kids"], ["الرسائل", "messages"], ["كود ولي الأمر", "code"]]);
+  mountMessenger($("#msgBox"), { user, profile, role: "parent" });
   $("#hello").textContent = `أهلًا ${profile.name.split(" ")[0]}`;
   $("#code").value = user.id;
   $("#copy").onclick = async () => { try { await navigator.clipboard.writeText(user.id); toast("تم نسخ الكود"); } catch { $("#code").select(); } };
 
-  const [kids, lessons, allProgress, allResults] = await Promise.all([
+  const [kids, lessons, allProgress, allResults, allHW] = await Promise.all([
     db.list("profiles", { parentId: user.id }), db.list("lessons"),
-    db.list("progress", { parentId: user.id }), db.list("results", { parentId: user.id }),
+    db.list("progress", { parentId: user.id }), db.list("results", { parentId: user.id }), db.list("homeworkSubs", { parentId: user.id }).catch(() => []),
   ]);
 
   if (!kids.length) {
@@ -60,6 +63,9 @@
           <div class="stat"><b>${wk}</b><span>دروس هذا الأسبوع</span></div>
           <div class="stat"><b>${avg !== null ? avg + "%" : "—"}</b><span>متوسط الدرجات</span></div>
         </div>
+        <h3>الواجبات</h3>
+        ${(() => { const hw = allHW.filter((r) => r.studentId === k.id).sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
+          return hw.length ? `<div class="table-wrap" style="margin-bottom:1rem"><table><tr><th>الواجب</th><th>الدرجة</th><th>الحالة</th><th>تعليق المستر</th></tr>${hw.slice(0, 8).map((r) => `<tr><td>${esc(r.title)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${r.status === "reviewed" ? "ok" : "gold"}">${r.status === "reviewed" ? "تم التقييم" : "تم التسليم"}</span>${r.late ? ' <span class="pill no">متأخر</span>' : ""}</td><td>${esc(r.teacherComment || "—")}</td></tr>`).join("")}</table></div>` : '<p class="muted">لم يسلّم واجبات بعد</p>'; })()}
         <h3>آخر نتائج الاختبارات</h3>
         ${res.length ? `<div class="table-wrap"><table><tr><th>الاختبار</th><th>الدرجة</th><th>النسبة</th><th>التاريخ</th></tr>${res.slice(0, 8).map((r) => { const p = Math.round(r.score / r.total * 100); return `<tr><td>${esc(r.examTitle)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("")}</table></div>` : `<p class="muted">لا توجد نتائج بعد</p>`}
       </div>`;

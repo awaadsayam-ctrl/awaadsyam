@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=12">
+<link rel="stylesheet" href="assets/css/style.css?v=13">
 </head>
 <body>
 <main class="app wrap">
@@ -18,6 +18,8 @@
     <div class="section-title"><h2>اللايف القادم</h2></div><div id="nextLive"></div>
   </section>
   <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><span class="muted" id="lessonCount"></span></div><div id="lessonList"></div></section>
+  <section data-panel="homework"><div class="section-title"><h2>📝 واجباتي</h2></div><div id="hwList"></div></section>
+  <section data-panel="messages"><div class="section-title"><h2>💬 الرسائل</h2><span class="muted">تواصل مباشر مع المستر</span></div><div id="msgBox"></div></section>
   <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2></div><div id="examList"></div>
     <div class="section-title"><h2>نتائجي</h2></div><div id="resultList"></div></section>
   <section data-panel="notes"><div class="section-title"><h2>المذكرات والملخصات</h2></div><div id="noteList"></div></section>
@@ -60,22 +62,27 @@
   import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
   import { ring, confetti } from "./assets/js/fx.js";
   import { playerHTML, mountPlayer, uploadImage } from "./assets/js/media.js";
-  import { getSettings, priceFor, money } from "./assets/js/settings.js";
+  import { getSettings, priceFor, money, studentGradeId, forGrade, hasPerk, gradeName } from "./assets/js/settings.js";
+  import { mountMessenger } from "./assets/js/messenger.js";
   import { mountAssistant } from "./assets/js/ai.js";
 
   const { user, profile } = await guard("student");
-  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
+  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الواجبات", "homework"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["الرسائل", "messages"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
   hardenPage();
 
-  const [sub, lessons, exams, notes, live, progress, results] = await Promise.all([
+  const [sub, lessons, exams, notes, live, progress, results, homework, hwSubs, SET] = await Promise.all([
     db.get("subscriptions", user.id), db.list("lessons"), db.list("exams"), db.list("notes"), db.list("live"),
     db.list("progress", { studentId: user.id }), db.list("results", { studentId: user.id }),
+    db.list("homework").catch(() => []), db.list("homeworkSubs", { studentId: user.id }).catch(() => []), getSettings(),
   ]);
-  const level = planLevel(sub);
+  const level = planLevel(sub), gid = studentGradeId(SET, profile);
+  // إظهار المحتوى الموجّه لصف الطالب فقط
+  [lessons, exams, notes, live, homework].forEach((arr) => { const keep = arr.filter((x) => forGrade(x, gid)); arr.length = 0; arr.push(...keep); });
+  const perk = (k) => hasPerk(SET, level, k);
   const mark = `${profile.name} • ${profile.phone}`;
   const done = new Set(progress.map((p) => p.lessonId));
   lessons.sort((a, b) => (a.unit || "").localeCompare(b.unit || "", "en", { numeric: true }) || (a.order || 0) - (b.order || 0));
-  const can = (x) => level >= Number(x.minPlan || 1);
+  const can = (x, k) => level >= Number(x.minPlan || 1) && (!k || perk(k));
 
   // ---------------- الرئيسية
   const xpNow = () => done.size * 20 + results.reduce((a, r) => a + r.score * 5, 0);
@@ -88,7 +95,6 @@
       <div class="level-badge"><div class="lv">${lv}</div><small>المستوى</small></div>`;
   }
   renderWelcome();
-  const SET = await getSettings();
   const subscribeLink = `<button class="btn sm shine" onclick="document.querySelector('[data-tab=subscribe]').click()">${level ? "جدّد اشتراكك" : "اشترك الآن"}</button>`;
   $("#subBox").innerHTML = level
     ? `<div class="card" style="margin-bottom:1.2rem;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.5rem"><div>باقتك: <b class="gold">${planName(level)}</b> • متبقي <b>${daysLeft(sub)}</b> يوم <span class="muted">(حتى ${fmtDate(sub.expiresAt)})</span></div>${daysLeft(sub) <= 5 ? subscribeLink : ""}</div>`
@@ -113,12 +119,17 @@
       <div class="tx"><h4 class="ltr" style="text-align:right">${esc(l.title)}</h4><small>${esc(l.unit || "")} ${l.duration ? "• " + esc(l.duration) : ""}</small></div>
       ${ok ? `<button class="btn sm ${d ? "light" : ""}" data-lesson="${l.id}">${d ? "إعادة المشاهدة" : "شاهد"}</button>` : lockedBadge(l.minPlan)}</div>`;
   }
+  let catSel = "";
+  const cats = [...new Set(lessons.map((l) => l.category).filter(Boolean))];
   function renderLessons() {
     $("#lessonCount").textContent = `${done.size} من ${lessons.length} مكتملة`;
-    const g = groupBy(lessons, "unit");
-    $("#lessonList").innerHTML = lessons.length ? Object.entries(g).map(([u, ls]) => `<h3 class="unit-title ltr" style="justify-content:flex-start;direction:rtl">${esc(u)}</h3>${ls.map(lessonItem).join("")}`).join("") : `<div class="empty">لا توجد دروس بعد</div>`;
+    const shown = lessons.filter((l) => !catSel || l.category === catSel);
+    const chips = cats.length ? `<div class="cat-chips"><button class="${!catSel ? "on" : ""}" data-cat="">الكل</button>${cats.map((c) => `<button class="${c === catSel ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "";
+    const g = groupBy(shown, "unit");
+    $("#lessonList").innerHTML = chips + (shown.length ? Object.entries(g).map(([u, ls]) => `<h3 class="unit-title ltr" style="justify-content:flex-start;direction:rtl">${esc(u)}</h3>${ls.map(lessonItem).join("")}`).join("") : `<div class="empty">لا توجد دروس بعد</div>`);
   }
   renderLessons();
+  $("#lessonList").addEventListener("click", (e) => { const c = e.target.closest("[data-cat]"); if (c) { catSel = c.dataset.cat; renderLessons(); } });
 
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("[data-lesson]"); if (!b) return;
@@ -151,19 +162,19 @@
     ${results.map((r) => { const p = Math.round(r.score / r.total * 100); return `<tr><td>${esc(r.examTitle)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("")}</table></div>` : `<div class="empty">لم تؤدِّ أي اختبار بعد</div>`;
 
   // ---------------- المذكرات
-  $("#noteList").innerHTML = notes.length ? notes.map((n) => `<div class="item ${can(n) ? "" : "locked"}"><div class="ic"><i class="fa-solid ${can(n) ? "fa-file-lines" : "fa-lock"}"></i></div>
+  $("#noteList").innerHTML = notes.length ? notes.map((n) => `<div class="item ${can(n, "notes") ? "" : "locked"}"><div class="ic"><i class="fa-solid ${can(n, "notes") ? "fa-file-lines" : "fa-lock"}"></i></div>
     <div class="tx"><h4>${esc(n.title)}</h4><small>${esc(n.unit || "")}</small></div>
-    ${can(n) ? `<button class="btn sm" data-note="${n.id}">عرض</button>` : lockedBadge(n.minPlan)}</div>`).join("") : `<div class="empty">لا توجد مذكرات بعد</div>`;
+    ${can(n, "notes") ? `<button class="btn sm" data-note="${n.id}">عرض</button>` : lockedBadge(n.minPlan)}</div>`).join("") : `<div class="empty">لا توجد مذكرات بعد</div>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-note]"); if (!b) return;
-    const n = notes.find((x) => x.id === b.dataset.note); if (!n || !can(n)) return;
+    const n = notes.find((x) => x.id === b.dataset.note); if (!n || !can(n, "notes")) return;
     const m = modal(`<h3>${esc(n.title)}</h3>${protectedViewer(n.fileUrl, mark, { pdf: true })}`, { wide: true, onClose: () => stop() });
     const stop = animateWatermark(m.el);
   });
 
   // ---------------- اللايف
   function liveItem(v) {
-    const ok = can(v), start = new Date(v.startsAt), on = v.liveStatus === "live";
+    const ok = can(v, "live"), start = new Date(v.startsAt), on = v.liveStatus === "live";
     const past = !on && (v.liveStatus === "ended" || start < new Date(Date.now() - 3 * 36e5));
     let act = lockedBadge(v.minPlan);
     if (ok) act = on ? `<a class="btn sm danger" href="live.html?id=${encodeURIComponent(v.id)}"><span class="live-dot" style="display:inline-block;margin-inline-end:.3rem"></span> ادخل البث الآن</a>`
@@ -176,7 +187,7 @@
   $("#liveList").innerHTML = live.length ? live.map(liveItem).join("") : `<div class="empty">لا توجد حصص لايف بعد</div>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-rec]"); if (!b) return;
-    const v = live.find((x) => x.id === b.dataset.rec); if (!v || !can(v)) return;
+    const v = live.find((x) => x.id === b.dataset.rec); if (!v || !can(v, "live")) return;
     const m = modal(`<h3>${esc(v.title)}</h3>${v.recId ? playerHTML(mark) : protectedViewer(v.recordingUrl, mark)}`, { wide: true, onClose: () => stop() });
     const stop = animateWatermark(m.el);
     if (v.recId) mountPlayer(m.el, v, "rec");
@@ -234,8 +245,28 @@
       confetti(); toast("تم إرسال طلبك ✓ هيتفعّل اشتراكك بعد مراجعة الإيصال"); setTimeout(() => location.reload(), 1600);
     } catch (err) { toast(err.message, "err"); btn.disabled = false; btn.innerHTML = '<i class="fa-solid fa-paper-plane"></i> إرسال طلب الاشتراك'; }
   };
+
+  // ---------------- الواجبات
+  const hwSub = Object.fromEntries(hwSubs.map((r) => [r.hwId, r]));
+  homework.sort((a, b) => (a.dueAt || "").localeCompare(b.dueAt || ""));
+  const pendingHW = homework.filter((h) => !hwSub[h.id] && can(h, "homework") && (!h.dueAt || new Date(h.dueAt) > new Date())).length;
+  if (pendingHW) document.querySelector("[data-tab=homework]").dataset.badge = pendingHW;
+  $("#hwList").innerHTML = homework.length ? homework.map((h) => {
+    const ok = can(h, "homework"), r = hwSub[h.id], due = h.dueAt ? new Date(h.dueAt) : null, over = due && due < new Date();
+    const left = due && !over ? Math.ceil((due - new Date()) / 864e5) : 0;
+    let st = "", act = "";
+    if (!ok) act = lockedBadge(h.minPlan);
+    else if (r) { st = `<span class="pill ${r.status === "reviewed" ? "ok" : "gold"}">${r.status === "reviewed" ? "تم التقييم" : "تم التسليم"} • ${r.score}/${r.total}</span>`; act = `<a class="btn sm light" href="exam.html?hw=${encodeURIComponent(h.id)}">${r.status === "reviewed" ? "عرض" : "عرض / إعادة"}</a>`; }
+    else { st = over ? '<span class="pill no">فات الموعد</span>' : `<span class="pill gold">باقي ${left} ${left > 2 ? "أيام" : "يوم"}</span>`; act = `<a class="btn sm shine" href="exam.html?hw=${encodeURIComponent(h.id)}">حل الواجب</a>`; }
+    return `<div class="item ${ok ? "" : "locked"} ${r ? "done" : ""}"><div class="ic"><i class="fa-solid ${r ? "fa-check" : "fa-book-open-reader"}"></i></div>
+      <div class="tx"><h4>${esc(h.title)}</h4><small>📅 ${due ? fmtDate(h.dueAt, true) : "بدون موعد"} ${h.category ? "• " + esc(h.category) : ""} ${st}</small></div>${act}</div>`;
+  }).join("") : `<div class="empty">مفيش واجبات حاليًا 🎉</div>`;
+
+  // ---------------- الرسائل
+  if (perk("messages")) mountMessenger($("#msgBox"), { user, profile, role: "student" });
+  else $("#msgBox").innerHTML = `<div class="empty">مراسلة المستر مش ضمن باقتك الحالية. <a href="#subscribe" onclick="document.querySelector('[data-tab=subscribe]').click()">رقّي باقتك</a></div>`;
   tabs();
-  mountAssistant({ user, profile, lessons, results });
+  if (perk("ai")) mountAssistant({ user, profile, lessons, results });
 </script>
 </body>
 </html>

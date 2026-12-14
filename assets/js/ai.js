@@ -7,13 +7,13 @@ const MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite"];
 
 function systemPrompt({ name, grade, lessons, weak, extra }) {
   return `أنت "Mr. Awad AI"، المساعد الذكي لمنصة مستر عواد صيام لتعليم اللغة الإنجليزية.
-- بتساعد الطالب ${name || ""}${grade ? ` (${grade})` : ""} يفهم الإنجليزي: القواعد، الكلمات، النطق، القراءة، الكتابة، وحل التمارين.
-- اتكلم بالعربي البسيط الودود (لهجة قريبة من الطالب) واكتب الأمثلة والجمل الإنجليزية بالإنجليزي، وحط الترجمة لو مفيدة.
+- بتساعد الطالب ${name || ""}${grade ? ` (${grade})` : ""} يفهم الإنجليزية: القواعد، الكلمات، النطق، القراءة، الكتابة، وحل التمارين.
+- اتكلم بالعربي البسيط الودود (لهجة قريبة من الطالب) واكتب الأمثلة والجمل الإنجليزية بالإنجليزية، وحط الترجمة لو مفيدة.
 - اشرح خطوة بخطوة بأمثلة قصيرة، واستخدم نقاط وعناوين صغيرة، وخلي الرد مختصر ومركّز (غالبًا أقل من 200 كلمة) إلا لو الطالب طلب تفصيل.
-- لو الطالب بعت جملة إنجليزي، صححها ووضّح الغلط بلطف.
+- لو الطالب بعت جملة بالإنجليزية، صححها ووضّح الغلط بلطف.
 - لو طلب أسئلة تدريب، اعمل أسئلة اختيار من متعدد ومتديش الإجابات غير لما يحاول أو يطلبها.
 - متحلّش واجب أو امتحان بالنيابة عنه بشكل مباشر؛ ساعده يوصل للإجابة.
-- شجّعه دايمًا، ولو السؤال بره الإنجليزي والدراسة، رجّعه بلطف للمذاكرة.
+- شجّعه دايمًا، ولو السؤال بره الإنجليزية والدراسة، رجّعه بلطف للمذاكرة.
 - لو مش متأكد من معلومة قول كده، ولو الموضوع محتاج المستر نفسه انصحه يسأله في اللايف.
 ${lessons?.length ? `- دروس المنصة الحالية: ${lessons.slice(0, 40).join(" | ")}. لو سؤاله مرتبط بدرس منها اقترح عليه يراجعه.` : ""}
 ${weak?.length ? `- اختبارات الطالب اللي درجته فيها ضعيفة: ${weak.join("، ")}. ركّز على تقويته فيها لو اتكلم عنها.` : ""}
@@ -28,7 +28,7 @@ const DEMO_REPLIES = [
 ];
 function demoReply(q) {
   const hit = DEMO_REPLIES.find(([r]) => r.test(q));
-  return hit ? hit[1] : "أنا **Mr. Awad AI** 🤖 (الوضع التجريبي)\n\nبعد ربط المنصة بـ Firebase AI Logic هجاوبك على أي سؤال في الإنجليزي: قواعد، كلمات، تصحيح جمل، وأسئلة تدريب.\n\nجرّب تكتب: *اشرح لي Present Perfect* أو *اعمل لي أسئلة*";
+  return hit ? hit[1] : "أنا **Mr. Awad AI** 🤖 (الوضع التجريبي)\n\nبعد ربط المنصة بـ Firebase AI Logic هجاوبك على أي سؤال في الإنجليزية: قواعد، كلمات، تصحيح جمل، وأسئلة تدريب.\n\nجرّب تكتب: *اشرح لي Present Perfect* أو *اعمل لي أسئلة*";
 }
 
 // ---------------------------------------------------------------- الاتصال بـ Gemini
@@ -69,7 +69,7 @@ export async function mountAssistant({ user, profile, lessons = [], results = []
   root.innerHTML = `
     <button class="ai-fab" aria-label="المساعد الذكي"><span class="ai-ring"></span><i class="fa-solid fa-robot"></i><span class="ai-tip">اسأل Mr. Awad AI</span></button>
     <div class="ai-panel" hidden>
-      <div class="ai-head"><img src="assets/img/badge-192.png" alt=""><div><b>Mr. Awad AI</b><small><span class="dot"></span> مساعدك في الإنجليزي</small></div>
+      <div class="ai-head"><img src="assets/img/badge-192.png" alt=""><div><b>Mr. Awad AI</b><small><span class="dot"></span> مساعدك في الإنجليزية</small></div>
         <button class="ai-ic" data-act="clear" title="محادثة جديدة"><i class="fa-solid fa-rotate-right"></i></button><button class="ai-ic" data-act="close" title="إغلاق"><i class="fa-solid fa-xmark"></i></button></div>
       <div class="ai-msgs"></div>
       <div class="ai-chips">
@@ -90,7 +90,7 @@ export async function mountAssistant({ user, profile, lessons = [], results = []
   };
   const render = () => {
     msgs.innerHTML = "";
-    bubble("bot", `أهلًا يا **${(profile?.name || "").split(" ")[0]}** 👋\nأنا **Mr. Awad AI**، مساعدك في الإنجليزي 24 ساعة.\nاسألني عن أي قاعدة، أو ابعتلي جملة أصححها، أو اطلب أسئلة تدريب 🎯`);
+    bubble("bot", `أهلًا يا **${(profile?.name || "").split(" ")[0]}** 👋\nأنا **Mr. Awad AI**، مساعدك في الإنجليزية 24 ساعة.\nاسألني عن أي قاعدة، أو ابعتلي جملة أصححها، أو اطلب أسئلة تدريب 🎯`);
     hist.forEach((h) => bubble(h.role === "user" ? "user" : "bot", h.text));
     $(".ai-chips").hidden = hist.length > 0; updLeft();
   };
@@ -151,4 +151,44 @@ export async function mountAssistant({ user, profile, lessons = [], results = []
       console.warn(err); b.innerHTML = "معلش، حصلت مشكلة في الاتصال 😕 جرّب تاني بعد شوية.";
     } finally { busy = false; }
   }
+}
+
+// ================================================================ التصحيح الذكي للأسئلة المفتوحة والمقالي
+let gradeModels = null;
+async function gradingModels() {
+  if (gradeModels) return gradeModels;
+  const f = await getFirebase();
+  const AI = await import(`https://www.gstatic.com/firebasejs/${FB_VER}/firebase-ai.js`);
+  const ai = AI.getAI(f.app, { backend: new AI.GoogleAIBackend() });
+  const sys = `You are a fair, encouraging English teacher grading Arab students' answers on an English-learning platform.
+Return ONLY a JSON array. For each item: {"i": <same i>, "earned": <number from 0 to points, halves allowed>, "feedback": "<short feedback in simple Arabic (Egyptian-friendly), 1-3 sentences, mention the main mistakes>", "corrected": "<the corrected English answer/paragraph, or empty string if already correct>"}.
+Rules:
+- type "correct": the student must rewrite the sentence with the mistake fixed. Full points if the fix is right even if wording differs slightly from the expected answers; 0 if the mistake remains.
+- type "transform" (Do as shown): full points only if the instruction is followed and the sentence is grammatical with the same meaning; partial for minor slips (spelling/punctuation).
+- type "paragraph": grade on relevance to the topic, grammar, vocabulary, organisation/coherence, and length vs minWords/maxWords. Use the rubric if given. Be realistic for school students; don't give full marks to very short or off-topic text.
+- Never give more than "points".`;
+  gradeModels = ["gemini-3.5-flash", "gemini-3.5-flash-lite"].map((m) => AI.getGenerativeModel(ai, { model: m, systemInstruction: sys, generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 4000 } }));
+  return gradeModels;
+}
+function demoGrade(items) {
+  return items.map((it) => {
+    const w = (String(it.answer).match(/[A-Za-z'-]+/g) || []).length;
+    if (it.type === "paragraph") { const r = Math.min(1, w / Math.max(40, it.minWords || 80)); return { i: it.i, earned: Math.round(it.points * (0.4 + 0.5 * r) * 2) / 2, feedback: `(وضع تجريبي) كتبت ${w} كلمة. بعد ربط المنصة، الذكاء الاصطناعي هيصحح القواعد والمفردات والتنظيم بالتفصيل.`, corrected: "" }; }
+    return { i: it.i, earned: 0, feedback: "(وضع تجريبي) إجابتك مختلفة عن الإجابة النموذجية.", corrected: it.expected?.[0] || "" };
+  });
+}
+export async function aiGrade(items) {
+  if (!items.length) return [];
+  if (DEMO) { await new Promise((r) => setTimeout(r, 700)); return demoGrade(items); }
+  const models = await gradingModels();
+  const prompt = "Grade these answers:\n" + JSON.stringify(items);
+  let lastErr;
+  for (const m of models) {
+    try {
+      const r = await m.generateContent(prompt); const t = r.response.text();
+      const arr = JSON.parse(t.slice(t.indexOf("["), t.lastIndexOf("]") + 1));
+      if (Array.isArray(arr)) return arr;
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error("AI grading failed");
 }
