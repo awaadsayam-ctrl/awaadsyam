@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=13">
+<link rel="stylesheet" href="assets/css/style.css?v=14">
 </head>
 <body>
 <main class="app wrap">
@@ -17,12 +17,12 @@
     <div class="section-title"><h2>درسك التالي</h2></div><div id="nextLesson"></div>
     <div class="section-title"><h2>اللايف القادم</h2></div><div id="nextLive"></div>
   </section>
-  <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><span class="muted" id="lessonCount"></span></div><div id="lessonList"></div></section>
+  <section data-panel="lessons"><div class="section-title"><h2>📚 الوحدات</h2><span class="muted" id="lessonCount"></span></div><div id="lessonList"></div></section>
   <section data-panel="homework"><div class="section-title"><h2>📝 واجباتي</h2></div><div id="hwList"></div></section>
   <section data-panel="messages"><div class="section-title"><h2>💬 الرسائل</h2><span class="muted">تواصل مباشر مع المستر</span></div><div id="msgBox"></div></section>
-  <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2></div><div id="examList"></div>
+  <section data-panel="exams"><div class="section-title"><h2>الامتحانات</h2></div><div id="examList"></div>
     <div class="section-title"><h2>نتائجي</h2></div><div id="resultList"></div></section>
-  <section data-panel="notes"><div class="section-title"><h2>المذكرات والملخصات</h2></div><div id="noteList"></div></section>
+  <section data-panel="notes"><div class="section-title"><h2>📄 الملازم</h2></div><div id="noteList"></div></section>
   <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2></div><div id="liveList"></div></section>
   <section data-panel="subscribe">
     <div class="section-title"><h2>💳 اشترك أو جدّد باقتك</h2></div>
@@ -61,24 +61,26 @@
   import { PLANS, WHATSAPP } from "./assets/js/config.js";
   import { $, esc, toast, header, tabs, guard, modal, protectedViewer, animateWatermark, planLevel, planName, daysLeft, fmtDate, lockedBadge, groupBy, hardenPage } from "./assets/js/ui.js";
   import { ring, confetti } from "./assets/js/fx.js";
-  import { playerHTML, mountPlayer, uploadImage } from "./assets/js/media.js";
-  import { getSettings, priceFor, money, studentGradeId, forGrade, hasPerk, gradeName } from "./assets/js/settings.js";
+  import { playerHTML, mountPlayer, uploadImage, pagesViewerHTML } from "./assets/js/media.js";
+  import { getSettings, priceFor, money, studentGradeId, forGrade, hasPerk, gradeName, sortUnits, unitIdOf, unitLabel } from "./assets/js/settings.js";
   import { mountMessenger } from "./assets/js/messenger.js";
   import { mountAssistant } from "./assets/js/ai.js";
 
   const { user, profile } = await guard("student");
-  header(user, "student", [["الرئيسية", "home"], ["الدروس", "lessons"], ["الواجبات", "homework"], ["الاختبارات", "exams"], ["المذكرات", "notes"], ["اللايف", "live"], ["الرسائل", "messages"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
+  header(user, "student", [["الرئيسية", "home"], ["الوحدات", "lessons"], ["الواجبات", "homework"], ["الامتحانات", "exams"], ["الملازم", "notes"], ["اللايف", "live"], ["الرسائل", "messages"], ["💳 اشترك", "subscribe"], ["حسابي", "account"]]);
   hardenPage();
 
-  const [sub, lessons, exams, notes, live, progress, results, homework, hwSubs, SET] = await Promise.all([
+  const [sub, lessons, exams, notes, live, progress, results, homework, hwSubs, SET, unitsAll] = await Promise.all([
     db.get("subscriptions", user.id), db.list("lessons"), db.list("exams"), db.list("notes"), db.list("live"),
     db.list("progress", { studentId: user.id }), db.list("results", { studentId: user.id }),
-    db.list("homework").catch(() => []), db.list("homeworkSubs", { studentId: user.id }).catch(() => []), getSettings(),
+    db.list("homework").catch(() => []), db.list("homeworkSubs", { studentId: user.id }).catch(() => []), getSettings(), db.list("units").catch(() => []),
   ]);
   const level = planLevel(sub), gid = studentGradeId(SET, profile);
   // إظهار المحتوى الموجّه لصف الطالب فقط
   [lessons, exams, notes, live, homework].forEach((arr) => { const keep = arr.filter((x) => forGrade(x, gid)); arr.length = 0; arr.push(...keep); });
   const perk = (k) => hasPerk(SET, level, k);
+  const units = sortUnits(unitsAll.filter((u) => forGrade(u, gid)));
+  const uOf = (x) => unitIdOf(unitsAll, x);
   const mark = `${profile.name} • ${profile.phone}`;
   const done = new Set(progress.map((p) => p.lessonId));
   lessons.sort((a, b) => (a.unit || "").localeCompare(b.unit || "", "en", { numeric: true }) || (a.order || 0) - (b.order || 0));
@@ -121,12 +123,23 @@
   }
   let catSel = "";
   const cats = [...new Set(lessons.map((l) => l.category).filter(Boolean))];
+  const resByExamAll = groupBy(results, "examId"), hwSubBy = Object.fromEntries(hwSubs.map((r) => [r.hwId, r]));
   function renderLessons() {
-    $("#lessonCount").textContent = `${done.size} من ${lessons.length} مكتملة`;
+    $("#lessonCount").textContent = `${done.size} من ${lessons.length} فيديو مكتمل`;
     const shown = lessons.filter((l) => !catSel || l.category === catSel);
     const chips = cats.length ? `<div class="cat-chips"><button class="${!catSel ? "on" : ""}" data-cat="">الكل</button>${cats.map((c) => `<button class="${c === catSel ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "";
-    const g = groupBy(shown, "unit");
-    $("#lessonList").innerHTML = chips + (shown.length ? Object.entries(g).map(([u, ls]) => `<h3 class="unit-title ltr" style="justify-content:flex-start;direction:rtl">${esc(u)}</h3>${ls.map(lessonItem).join("")}`).join("") : `<div class="empty">لا توجد دروس بعد</div>`);
+    const groups = [...units.map((u) => ({ u, id: u.id })), { u: null, id: "" }].map(({ u, id }) => ({ u,
+      ls: shown.filter((x) => uOf(x) === id), ns: catSel ? [] : notes.filter((x) => uOf(x) === id), hs: catSel ? [] : homework.filter((x) => uOf(x) === id), es: catSel ? [] : exams.filter((x) => uOf(x) === id) }))
+      .filter((g) => g.ls.length + g.ns.length + g.hs.length + g.es.length);
+    const sec = (title, ic, items) => items ? `<div class="u-sec"><h4><i class="fa-solid ${ic}"></i> ${title}</h4>${items}</div>` : "";
+    $("#lessonList").innerHTML = chips + (groups.length ? groups.map(({ u, ls, ns, hs, es }) => {
+      const steps = [...ls.map((l) => done.has(l.id)), ...hs.map((h) => !!hwSubBy[h.id]), ...es.map((x) => !!resByExamAll[x.id])];
+      const p = steps.length ? Math.round(steps.filter(Boolean).length / steps.length * 100) : 0;
+      return `<div class="unit-card st"><div class="unit-head"><div class="unit-badge ltr">${esc(u ? u.code : "+")}</div><div class="tx"><h3 class="ltr" style="text-align:right">${esc(u ? u.title || u.code : "دروس إضافية")}</h3>
+        ${u?.description ? `<small>${esc(u.description)}</small>` : ""}<div class="bar" style="margin-top:.4rem"><i style="width:${p}%"></i></div></div><b class="gold u-pct">${p}%</b></div>
+        ${sec("فيديوهات الشرح", "fa-circle-play", ls.map(lessonItem).join(""))}${sec("الملزمة", "fa-file-pdf", ns.map(noteItem).join(""))}
+        ${sec("الواجب", "fa-book-open-reader", hs.map(hwItem).join(""))}${sec("الامتحان", "fa-clipboard-check", es.map(examItem).join(""))}</div>`; }).join("")
+      : `<div class="empty">لا توجد وحدات بعد</div>`);
   }
   renderLessons();
   $("#lessonList").addEventListener("click", (e) => { const c = e.target.closest("[data-cat]"); if (c) { catSel = c.dataset.cat; renderLessons(); } });
@@ -149,25 +162,31 @@
   });
 
   // ---------------- الاختبارات
-  const resByExam = groupBy(results, "examId");
-  $("#examList").innerHTML = exams.length ? exams.map((x) => {
-    const ok = can(x), tries = resByExam[x.id] || [], best = tries.length ? Math.max(...tries.map((r) => Math.round(r.score / r.total * 100))) : null;
+  function examItem(x) {
+    const ok = can(x), tries = resByExamAll[x.id] || [], best = tries.length ? Math.max(...tries.map((r) => Math.round(r.score / r.total * 100))) : null;
     let n = 0; try { n = JSON.parse(x.questions || "[]").length; } catch {}
-    return `<div class="item ${ok ? "" : "locked"}"><div class="ic"><i class="fa-solid ${ok ? "fa-clipboard-check" : "fa-lock"}"></i></div>
-      <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(x.unit || "")} • ${n} سؤال • ${x.durationMin || 0} دقيقة ${best !== null ? `• أفضل نتيجة <b class="gold">${best}%</b>` : ""}</small></div>
-      ${ok ? `<a class="btn sm" href="exam.html?id=${encodeURIComponent(x.id)}">${tries.length ? "إعادة" : "ابدأ"}</a>` : lockedBadge(x.minPlan)}</div>`;
-  }).join("") : `<div class="empty">لا توجد اختبارات بعد</div>`;
+    const now = new Date(), notYet = x.opensAt && new Date(x.opensAt) > now, closed = x.closesAt && new Date(x.closesAt) < now, noMore = x.maxAttempts && tries.length >= x.maxAttempts;
+    let act = lockedBadge(x.minPlan);
+    if (ok) act = notYet ? `<span class="pill">يفتح ${fmtDate(x.opensAt, true)}</span>` : closed ? `<span class="pill no">انتهى</span>` : noMore ? `<span class="pill ok">تم</span>`
+      : `<a class="btn sm ${tries.length ? "light" : "shine"}" href="exam.html?id=${encodeURIComponent(x.id)}">${tries.length ? "محاولة تانية" : "ابدأ الامتحان"}</a>`;
+    return `<div class="item ${ok ? "" : "locked"} ${tries.length ? "done" : ""}"><div class="ic"><i class="fa-solid ${!ok ? "fa-lock" : tries.length ? "fa-check" : "fa-clipboard-check"}"></i></div>
+      <div class="tx"><h4>${esc(x.title)}</h4><small>${n} سؤال • ${x.durationMin ? x.durationMin + " دقيقة" : "وقت مفتوح"}${x.maxAttempts ? ` • ${tries.length}/${x.maxAttempts} محاولة` : ""}${x.closesAt && !closed ? ` • لحد ${fmtDate(x.closesAt, true)}` : ""} ${best !== null ? `• أفضل نتيجة <b class="gold">${best}%</b>` : ""}</small></div>${act}</div>`;
+  }
+  $("#examList").innerHTML = exams.length ? exams.map(examItem).join("") : `<div class="empty">لا توجد امتحانات بعد</div>`;
   results.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   $("#resultList").innerHTML = results.length ? `<div class="table-wrap"><table><tr><th>الاختبار</th><th>الدرجة</th><th>النسبة</th><th>التاريخ</th></tr>
     ${results.map((r) => { const p = Math.round(r.score / r.total * 100); return `<tr><td>${esc(r.examTitle)}</td><td>${r.score} / ${r.total}</td><td><span class="pill ${p >= 50 ? "ok" : "no"}">${p}%</span></td><td>${fmtDate(r.createdAt)}</td></tr>`; }).join("")}</table></div>` : `<div class="empty">لم تؤدِّ أي اختبار بعد</div>`;
 
   // ---------------- المذكرات
-  $("#noteList").innerHTML = notes.length ? notes.map((n) => `<div class="item ${can(n, "notes") ? "" : "locked"}"><div class="ic"><i class="fa-solid ${can(n, "notes") ? "fa-file-lines" : "fa-lock"}"></i></div>
-    <div class="tx"><h4>${esc(n.title)}</h4><small>${esc(n.unit || "")}</small></div>
-    ${can(n, "notes") ? `<button class="btn sm" data-note="${n.id}">عرض</button>` : lockedBadge(n.minPlan)}</div>`).join("") : `<div class="empty">لا توجد مذكرات بعد</div>`;
+  function noteItem(n) { const ok = can(n, "notes");
+    return `<div class="item ${ok ? "" : "locked"}"><div class="ic"><i class="fa-solid ${ok ? "fa-file-pdf" : "fa-lock"}"></i></div>
+    <div class="tx"><h4>${esc(n.title)}</h4><small>${esc(n.unit || "")}${n.pages?.length ? ` • ${n.pages.length} صفحة` : ""}</small></div>
+    ${ok ? `<button class="btn sm" data-note="${n.id}">افتح الملزمة</button>` : lockedBadge(n.minPlan)}</div>`; }
+  $("#noteList").innerHTML = notes.length ? notes.map(noteItem).join("") : `<div class="empty">لا توجد ملازم بعد</div>`;
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-note]"); if (!b) return;
     const n = notes.find((x) => x.id === b.dataset.note); if (!n || !can(n, "notes")) return;
+    if (n.pages?.length) return modal(`<h3>${esc(n.title)}</h3>${pagesViewerHTML(n.pages, mark)}`, { wide: true });
     const m = modal(`<h3>${esc(n.title)}</h3>${protectedViewer(n.fileUrl, mark, { pdf: true })}`, { wide: true, onClose: () => stop() });
     const stop = animateWatermark(m.el);
   });
@@ -251,8 +270,8 @@
   homework.sort((a, b) => (a.dueAt || "").localeCompare(b.dueAt || ""));
   const pendingHW = homework.filter((h) => !hwSub[h.id] && can(h, "homework") && (!h.dueAt || new Date(h.dueAt) > new Date())).length;
   if (pendingHW) document.querySelector("[data-tab=homework]").dataset.badge = pendingHW;
-  $("#hwList").innerHTML = homework.length ? homework.map((h) => {
-    const ok = can(h, "homework"), r = hwSub[h.id], due = h.dueAt ? new Date(h.dueAt) : null, over = due && due < new Date();
+  function hwItem(h) {
+    const ok = can(h, "homework"), r = hwSubBy[h.id], due = h.dueAt ? new Date(h.dueAt) : null, over = due && due < new Date();
     const left = due && !over ? Math.ceil((due - new Date()) / 864e5) : 0;
     let st = "", act = "";
     if (!ok) act = lockedBadge(h.minPlan);
@@ -260,7 +279,8 @@
     else { st = over ? '<span class="pill no">فات الموعد</span>' : `<span class="pill gold">باقي ${left} ${left > 2 ? "أيام" : "يوم"}</span>`; act = `<a class="btn sm shine" href="exam.html?hw=${encodeURIComponent(h.id)}">حل الواجب</a>`; }
     return `<div class="item ${ok ? "" : "locked"} ${r ? "done" : ""}"><div class="ic"><i class="fa-solid ${r ? "fa-check" : "fa-book-open-reader"}"></i></div>
       <div class="tx"><h4>${esc(h.title)}</h4><small>📅 ${due ? fmtDate(h.dueAt, true) : "بدون موعد"} ${h.category ? "• " + esc(h.category) : ""} ${st}</small></div>${act}</div>`;
-  }).join("") : `<div class="empty">مفيش واجبات حاليًا 🎉</div>`;
+  }
+  $("#hwList").innerHTML = homework.length ? homework.map(hwItem).join("") : `<div class="empty">مفيش واجبات حاليًا 🎉</div>`;
 
   // ---------------- الرسائل
   if (perk("messages")) mountMessenger($("#msgBox"), { user, profile, role: "student" });

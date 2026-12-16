@@ -44,7 +44,7 @@ const fbErr = (e) => {
 };
 
 // ---------------------------------------------------------------- Demo
-const KEY = "awad_demo_v6";
+const KEY = "awad_demo_v7";
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function seed() {
   const now = Date.now(), day = 864e5;
@@ -79,13 +79,17 @@ function seed() {
     ],
     subscriptions: [{ id: "s1", plan: 2, expiresAt: iso(25 * day), updatedAt: iso(-5 * day) }],
     lessons,
+    units: [
+      { id: "u1", code: "Unit 1", title: "Hello Again!", order: 1, grades: [], description: "Present simple & continuous + writing a paragraph", createdAt: iso(-30 * day) },
+      { id: "u2", code: "Unit 2", title: "Healthy Life", order: 2, grades: [], createdAt: iso(-20 * day) },
+    ],
     exams: [
-      { id: "e1", title: "اختبار الوحدة الأولى", unit: "Unit 1", minPlan: 1, durationMin: 10, questions: JSON.stringify(questions) },
-      { id: "e2", title: "اختبار شامل تجريبي", unit: "شامل", minPlan: 2, durationMin: 20, questions: JSON.stringify(questions.slice(0, 3)) },
+      { id: "e1", title: "امتحان Unit 1", unit: "Unit 1", unitId: "u1", maxAttempts: 2, showAnswers: true, minPlan: 1, durationMin: 10, questions: JSON.stringify(questions) },
+      { id: "e2", title: "امتحان شامل تجريبي", unit: "شامل", minPlan: 2, durationMin: 20, questions: JSON.stringify(questions.slice(0, 3)) },
     ],
     notes: [
-      { id: "n1", title: "ملخص Unit 1", unit: "Unit 1", minPlan: 2, fileUrl: "" },
-      { id: "n2", title: "قائمة كلمات Unit 2", unit: "Unit 2", minPlan: 2, fileUrl: "" },
+      { id: "n1", title: "ملزمة Unit 1", unit: "Unit 1", unitId: "u1", minPlan: 2, fileUrl: "" },
+      { id: "n2", title: "ملزمة Unit 2", unit: "Unit 2", unitId: "u2", minPlan: 2, fileUrl: "" },
     ],
     live: [
       { id: "v1", title: "حصة المراجعة الليلية", startsAt: iso(2 * day), link: "https://meet.google.com/", recordingUrl: "", minPlan: 2 },

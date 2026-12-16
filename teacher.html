@@ -6,7 +6,7 @@
 <title>لوحة التحكم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=13">
+<link rel="stylesheet" href="assets/css/style.css?v=14">
 </head>
 <body>
 <main class="app wrap">
@@ -16,6 +16,8 @@
   <section data-panel="students">
     <div class="section-title"><h2>الطلاب والاشتراكات</h2><input id="search" placeholder="بحث بالاسم أو الموبايل" style="max-width:280px"></div>
     <div class="table-wrap"><table id="stTable"></table></div></section>
+  <section data-panel="units"><div class="section-title"><h2>📚 الوحدات</h2><button class="btn shine" id="newUnit"><i class="fa-solid fa-plus"></i> وحدة جديدة</button></div>
+    <p class="muted" style="margin-top:-.4rem">كل وحدة فيها: 🎬 فيديو شرح • 📄 ملزمة PDF • ✍️ واجب • 📝 امتحان. ضيف أي جزء ناقص من الزرار بتاعه.</p><div id="unitList"></div></section>
   <section data-panel="lessons"><div class="section-title"><h2>الدروس</h2><button class="btn" data-new="lessons"><i class="fa-solid fa-plus"></i> درس جديد</button></div><div id="list-lessons"></div></section>
   <section data-panel="studio">
     <div class="section-title"><h2>🎬 استوديو التسجيل</h2><span class="muted">سجّل شرحك من هنا، واللوجو هيتطبع على الفيديو تلقائيًا</span></div>
@@ -38,9 +40,9 @@
       </div>
     </div>
   </section>
-  <section data-panel="exams"><div class="section-title"><h2>الاختبارات</h2><button class="btn" id="newExam"><i class="fa-solid fa-plus"></i> اختبار جديد</button></div><div id="list-exams"></div></section>
+  <section data-panel="exams"><div class="section-title"><h2>الامتحانات</h2><button class="btn" id="newExam"><i class="fa-solid fa-plus"></i> امتحان جديد</button></div><div id="list-exams"></div></section>
   <section data-panel="homework"><div class="section-title"><h2>الواجبات</h2><button class="btn shine" id="newHW"><i class="fa-solid fa-plus"></i> واجب جديد</button></div><div id="list-homework"></div></section>
-  <section data-panel="notes"><div class="section-title"><h2>المذكرات</h2><button class="btn" data-new="notes"><i class="fa-solid fa-plus"></i> مذكرة جديدة</button></div><div id="list-notes"></div></section>
+  <section data-panel="notes"><div class="section-title"><h2>الملازم والمذكرات</h2><button class="btn" data-new="notes"><i class="fa-solid fa-plus"></i> ملزمة جديدة</button></div><div id="list-notes"></div></section>
   <section data-panel="live"><div class="section-title"><h2>البث المباشر</h2><button class="btn" data-new="live"><i class="fa-solid fa-plus"></i> حصة جديدة</button></div><div id="list-live"></div></section>
   <section data-panel="messages"><div class="section-title"><h2>💬 الرسائل</h2><span class="muted">محادثات الطلاب وأولياء الأمور</span></div><div id="inboxBox"></div></section>
   <section data-panel="requests"><div class="section-title"><h2>طلبات الاشتراك والدفع</h2><select id="reqFilter" style="width:auto"><option value="pending">المعلّقة</option><option value="approved">المقبولة</option><option value="rejected">المرفوضة</option><option value="all">الكل</option></select></div><div id="reqList"></div></section>
@@ -54,9 +56,9 @@
   import { db } from "./assets/js/db.js";
   import { PLANS } from "./assets/js/config.js";
   import { $, $$, esc, toast, header, tabs, guard, modal, planLevel, planName, daysLeft, fmtDate } from "./assets/js/ui.js";
-  import { uploadVideo, compressVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD } from "./assets/js/media.js";
+  import { uploadVideo, compressVideo, fmtDur, playerHTML, mountPlayer, Studio, CLOUD, pdfToPages, pagesViewerHTML } from "./assets/js/media.js";
   import { confetti } from "./assets/js/fx.js";
-  import { getSettings, priceFor, money, ROLES, gradeChips, studentGradeId, forGrade } from "./assets/js/settings.js";
+  import { getSettings, priceFor, money, ROLES, gradeChips, studentGradeId, forGrade, sortUnits, unitIdOf, unitLabel } from "./assets/js/settings.js";
   import { qEditor, bindEditor, readEditor, QTYPES, pts } from "./assets/js/questions.js";
   import { mountInbox } from "./assets/js/messenger.js";
   import { initAdmin } from "./assets/js/admin.js";
@@ -65,7 +67,7 @@
   const SET = await getSettings();
   const can = (...ks) => ks.some((k) => perms[k]);
   const TABS = [["الرئيسية", "overview", true], ["الرسائل", "messages", can("messages")], ["طلبات الاشتراك", "requests", can("subs", "finance")], ["الطلاب", "students", can("students", "subs")],
-    ["الدروس", "lessons", can("content")], ["🎬 الاستوديو", "studio", can("content")], ["الاختبارات", "exams", can("exams")], ["الواجبات", "homework", can("exams")], ["المذكرات", "notes", can("content")],
+    ["📚 الوحدات", "units", can("content", "exams")], ["الدروس", "lessons", can("content")], ["🎬 الاستوديو", "studio", can("content")], ["الامتحانات", "exams", can("exams")], ["الواجبات", "homework", can("exams")], ["الملازم", "notes", can("content")],
     ["اللايف", "live", can("content")], ["النتائج", "results", can("students")], ["💰 المالية", "finance", can("finance")], ["⚙️ الإعدادات", "settings", can("settings")], ["🔐 الصلاحيات", "staff", can("staff")]];
   // لوحات الإدارة تتشال تمامًا لو مفيش صلاحية؛ باقي اللوحات بتفضل مخفية بدون بيانات
   TABS.filter((t) => !t[2] && ["messages", "requests", "finance", "settings", "staff"].includes(t[1])).forEach((t) => document.querySelector(`[data-panel="${t[1]}"]`)?.remove());
@@ -74,7 +76,7 @@
 
   const S = {};
   async function loadAll() {
-    const need = { profiles: can("students", "subs", "finance", "messages"), subscriptions: can("students", "subs", "finance"), lessons: true, exams: true, notes: true, live: true,
+    const need = { profiles: can("students", "subs", "finance", "messages"), subscriptions: can("students", "subs", "finance"), units: true, lessons: true, exams: true, notes: true, live: true,
       results: can("students"), progress: can("students"), homework: true, homeworkSubs: can("exams", "students"), payRequests: can("subs", "finance"), payments: can("finance"), expenses: can("finance") };
     const cols = Object.keys(need);
     const r = await Promise.all(cols.map((c) => (need[c] ? db.list(c).catch((e) => { console.warn(c, e); return []; }) : [])));
@@ -154,13 +156,13 @@
   // ================= محتوى عام (دروس/مذكرات/لايف)
   const SCHEMA = {
     lessons: { title: "درس", icon: "fa-circle-play", fields: [
-      ["title", "عنوان الدرس", "text", true], ["unit", "الوحدة (مثال: Unit 1)", "text", true], ["order", "الترتيب داخل الوحدة", "number"],
+      ["title", "عنوان الدرس", "text", true], ["unitId", "الوحدة", "unit", true], ["order", "الترتيب داخل الوحدة", "number"],
       ["video", "فيديو الدرس", "video", true], ["duration", "المدة (تتحسب تلقائيًا)", "text"],
       ["description", "وصف مختصر", "textarea"], ["minPlan", "متاح من باقة", "plan"], ["category", "التصنيف", "category"], ["grades", "", "grades"]],
       sub: (x) => `${x.unit || ""} • ترتيب ${x.order || 0} • ${x.duration || ""}` },
-    notes: { title: "مذكرة", icon: "fa-file-lines", fields: [
-      ["title", "عنوان المذكرة", "text", true], ["unit", "الوحدة", "text"], ["fileUrl", "رابط الملف (Google Drive بصلاحية: أي شخص لديه الرابط)", "url", true], ["minPlan", "متاح من باقة", "plan"], ["category", "التصنيف", "category"], ["grades", "", "grades"]],
-      sub: (x) => x.unit || "" },
+    notes: { title: "ملزمة", icon: "fa-file-pdf", fields: [
+      ["title", "عنوان الملزمة", "text", true], ["unitId", "الوحدة", "unit"], ["pages", "ملف الملزمة PDF", "pdf"], ["fileUrl", "أو رابط Google Drive (اختياري لو رفعت PDF)", "url"], ["minPlan", "متاح من باقة", "plan"], ["category", "التصنيف", "category"], ["grades", "", "grades"]],
+      sub: (x) => `${x.unit || ""}${x.pages?.length ? " • " + x.pages.length + " صفحة" : ""}` },
     live: { title: "حصة لايف", icon: "fa-tower-broadcast", fields: [
       ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true],
       ["rec", "تسجيل الحصة بعد انتهائها", "video"], ["minPlan", "متاحة من باقة", "plan"], ["category", "التصنيف", "category"], ["grades", "", "grades"]],
@@ -173,9 +175,10 @@
     $("#list-" + col).innerHTML = items.length ? items.map((x) => `<div class="item"><div class="ic"><i class="fa-solid ${sc.icon}"></i></div>
       <div class="tx"><h4>${esc(x.title)}</h4><small>${esc(sc.sub(x))} • <span class="pill gold">${planName(x.minPlan || 1)}+</span> ${gradeTag(x)}</small></div>
       ${col === "live" ? `<a class="btn sm ${x.liveStatus === "live" ? "danger" : "shine"}" href="live.html?id=${encodeURIComponent(x.id)}"><i class="fa-solid fa-tower-broadcast"></i> ${x.liveStatus === "live" ? "على الهواء" : "ابدأ البث"}</a>` : ""}
-      ${x.videoId || x.recId ? `<button class="btn sm light" data-preview="${col}:${x.id}" title="معاينة"><i class="fa-solid fa-eye"></i></button>` : ""}
+      ${x.videoId || x.recId || x.pages?.length ? `<button class="btn sm light" data-preview="${col}:${x.id}" title="معاينة"><i class="fa-solid fa-eye"></i></button>` : ""}
       <button class="btn sm light" data-edit="${col}:${x.id}"><i class="fa-solid fa-pen"></i></button>
       <button class="btn sm danger" data-del="${col}:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`).join("") : `<div class="empty">لا يوجد ${sc.title} بعد</div>`;
+    renderUnits();
   }
   function editForm(col, item = {}, preset = {}) {
     const sc = SCHEMA[col];
@@ -184,6 +187,12 @@
       if (type === "textarea") return `<div class="field"><label>${label}</label><textarea name="${k}">${esc(v)}</textarea></div>`;
       if (type === "plan") return `<div class="field"><label>${label}</label><select name="${k}">${planOpts(v || 1)}</select></div>`;
       if (type === "category") return catPicker(v);
+      if (type === "unit") return unitPicker(item.unitId || unitIdOf(S.units, item), req, label);
+      if (type === "pdf") return `<div class="field"><label>${label}</label><div class="vfield pfield" data-k="${k}">
+        <div class="vstate"><i class="fa-solid ${item.pages?.length ? "fa-circle-check" : "fa-file-pdf"}"></i> <span>${item.pages?.length ? `ملزمة مرفوعة • ${item.pages.length} صفحة` : "لم يُرفع ملف بعد"}</span></div>
+        <div class="vbtns"><label class="btn light sm"><i class="fa-solid fa-upload"></i> ${item.pages?.length ? "استبدال الملف" : "رفع PDF من الجهاز"}<input type="file" accept="application/pdf" hidden></label></div>
+        <div class="upbar" hidden><div class="bar"><i style="width:0"></i></div><small></small></div>
+        <small class="muted" style="display:block;margin-top:.5rem"><i class="fa-solid fa-shield-halved"></i> الطالب بيقرأ الملزمة جوه المنصة بس، من غير ما يقدر ينزّل ملف الـPDF</small></div></div>`;
       if (type === "grades") return gradesPicker(item.grades || []);
       if (type === "datetime") return `<div class="field"><label>${label}</label><input type="datetime-local" name="${k}" value="${toLocal(v)}" ${r}></div>`;
       if (type === "video") return `<div class="field"><label>${label}</label><div class="vfield" data-k="${k}" data-req="${req ? 1 : ""}">
@@ -200,7 +209,9 @@
       $(".vstate", vf).innerHTML = `<i class="fa-solid fa-film"></i> <span>جاهز للرفع: ${esc(blob.name || "تسجيل الاستوديو")} (${mb} ميجا)</span>`;
       vf.classList.add("ready");
     };
-    $$(".vfield", m.el).forEach((vf) => {
+    $$(".pfield", m.el).forEach((pf) => { $("input[type=file]", pf).onchange = (e) => { const fl = e.target.files[0]; if (!fl) return; pf._file = fl;
+      $(".vstate", pf).innerHTML = `<i class="fa-solid fa-file-pdf"></i> <span>جاهز للرفع: ${esc(fl.name)} (${(fl.size / 1048576).toFixed(1)} ميجا)</span>`; pf.classList.add("ready"); }; });
+    $$(".vfield:not(.pfield)", m.el).forEach((vf) => {
       $("input[type=file]", vf).onchange = (e) => e.target.files[0] && setFile(vf, e.target.files[0]);
       $("[data-go-studio]", vf).onclick = () => { m.close(); document.querySelector('[data-tab=studio]').click(); };
     });
@@ -226,8 +237,17 @@
             continue;
           }
           if (type === "grades") { data.grades = readGrades(f); continue; }
+          if (type === "unit") { data.unitId = f.unitId.value; data.unit = S.units.find((u) => u.id === data.unitId)?.code || ""; if (req && !data.unitId) throw new Error("اختار الوحدة"); continue; }
+          if (type === "pdf") {
+            const pf = $(`.pfield[data-k="${k}"]`, f);
+            if (pf._file) { const bar = $(".upbar", pf); bar.hidden = false;
+              const r = await pdfToPages(pf._file, (p, i, n) => { $(".bar i", bar).style.width = p + "%"; $("small", bar).textContent = `جاري تجهيز ورفع الصفحات… ${i} من ${n}`; });
+              data.pages = r.pages; data.pageCount = r.total; if (!CLOUD && r.total > r.pages.length) toast(`الوضع التجريبي: اتحفظت أول ${r.pages.length} صفحات بس`); }
+            continue;
+          }
           let v = f[k].value.trim(); if (type === "number" || type === "plan") v = Number(v) || (type === "plan" ? 1 : 0); if (type === "datetime") v = new Date(v).toISOString(); data[k] = v;
         }
+        if (col === "notes" && !(data.pages || item.pages)?.length && !data.fileUrl) throw new Error("ارفع ملف الملزمة PDF أو حط رابط");
         const { id, ...old } = item;
         await db.set(col, { ...old, ...data }, item.id); S[col] = await db.list(col); renderList(col); renderOverview(); m.close(); toast("تم الحفظ ✓");
       } catch (err) { toast(err.message, "err"); btn.disabled = false; }
@@ -237,16 +257,70 @@
     const n = e.target.closest("[data-new]"); if (n) return editForm(n.dataset.new);
     const pv = e.target.closest("[data-preview]");
     if (pv) { const [c, id] = pv.dataset.preview.split(":"); const it = S[c].find((x) => x.id === id);
+      if (c === "notes") return modal(`<h3>${esc(it.title)}</h3>${pagesViewerHTML(it.pages, "معاينة المعلم")}`, { wide: true });
       const m = modal(`<h3>${esc(it.title)}</h3>${playerHTML("معاينة المعلم")}`, { wide: true }); return mountPlayer(m.el, it, c === "live" ? "rec" : "video"); }
     const ed = e.target.closest("[data-edit]");
     if (ed) { const [c, id] = ed.dataset.edit.split(":"); const it = S[c].find((x) => x.id === id); return ["exams", "homework"].includes(c) ? examForm(c, it) : editForm(c, it); }
     const del = e.target.closest("[data-del]");
     if (del) { const [c, id] = del.dataset.del.split(":"); const it = S[c].find((x) => x.id === id);
       if (!confirm(`حذف "${it.title}"؟`)) return;
-      try { await db.remove(c, id); S[c] = await db.list(c); c === "exams" ? renderExams() : c === "homework" ? renderHomework() : renderList(c); renderOverview(); toast("تم الحذف"); } catch (err) { toast(err.message, "err"); } }
+      try { await db.remove(c, id); S[c] = await db.list(c); c === "exams" ? renderExams() : c === "homework" ? renderHomework() : c === "units" ? renderUnits() : renderList(c); renderOverview(); toast("تم الحذف"); } catch (err) { toast(err.message, "err"); } }
   });
 
-  // ================= الاختبارات
+
+  // ================= الوحدات
+  function unitPicker(sel = "", req = false, label = "الوحدة") {
+    return `<div class="field"><label>${label}</label><div style="display:flex;gap:.4rem"><select name="unitId" ${req ? "required" : ""}><option value="">— ${req ? "اختار الوحدة" : "بدون وحدة"} —</option>
+      ${sortUnits(S.units).map((u) => `<option value="${u.id}" ${u.id === sel ? "selected" : ""}>${esc(unitLabel(u))}</option>`).join("")}</select>
+      <button type="button" class="btn light sm" data-quick-unit title="وحدة جديدة"><i class="fa-solid fa-plus"></i></button></div></div>`;
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-quick-unit]"); if (!b) return;
+    const code = prompt("اسم الوحدة الجديدة (مثال: Unit 3)"); if (!code?.trim()) return;
+    db.set("units", { code: code.trim(), title: "", order: S.units.length + 1, grades: [], createdAt: new Date().toISOString() }).then(async (id) => {
+      S.units = await db.list("units"); const sel = b.parentElement.querySelector("select"); const u = S.units.find((x) => x.code === code.trim());
+      sel.insertAdjacentHTML("beforeend", `<option value="${u?.id}">${esc(code.trim())}</option>`); sel.value = u?.id || ""; renderUnits(); toast("اتضافت الوحدة ✓");
+    }).catch((err) => toast(err.message, "err"));
+  });
+  function unitForm(u = {}) {
+    const m = modal(`<h3>${u.id ? "تعديل" : "إضافة"} وحدة</h3><form id="unF">
+      <div class="row"><div class="field"><label>اسم الوحدة</label><input name="code" class="ltr" placeholder="Unit 1" value="${esc(u.code || "")}" required></div>
+      <div class="field"><label>عنوانها (اختياري)</label><input name="title" class="ltr" placeholder="Hello Again!" value="${esc(u.title || "")}"></div>
+      <div class="field"><label>الترتيب</label><input type="number" name="order" value="${u.order ?? S.units.length + 1}"></div></div>
+      <div class="field"><label>وصف مختصر (اختياري)</label><textarea name="description" rows="2">${esc(u.description || "")}</textarea></div>
+      ${gradesPicker(u.grades || [])}<button class="btn shine block">حفظ</button></form>`);
+    $("#unF", m.el).onsubmit = async (e) => { e.preventDefault(); const f = e.target;
+      try { const { id: _id, ...rest } = u; await db.set("units", { ...rest, code: f.code.value.trim(), title: f.title.value.trim(), order: Number(f.order.value) || 0, description: f.description.value.trim(), grades: readGrades(m.el), createdAt: u.createdAt || new Date().toISOString() }, u.id);
+        // تحديث اسم الوحدة المكتوب على محتواها
+        if (u.id && u.code !== f.code.value.trim()) for (const c of ["lessons", "notes", "exams", "homework"]) for (const x of S[c].filter((x) => unitIdOf(S.units, x) === u.id)) await db.update(c, x.id, { unitId: u.id, unit: f.code.value.trim() });
+        await loadAll(); ["lessons", "notes", "live"].forEach(renderList); renderExams(); renderHomework(); m.close(); toast("تم الحفظ ✓");
+      } catch (err) { toast(err.message, "err"); } };
+  }
+  $("#newUnit").onclick = () => unitForm();
+  function renderUnits() {
+    if (!S.units || !$("#unitList")) return;
+    const units = sortUnits(S.units), of = (c, id) => (S[c] || []).filter((x) => unitIdOf(S.units, x) === id);
+    const canC = can("content"), canE = can("exams");
+    const row = (c, x, ic) => `<div class="u-it"><i class="fa-solid ${ic}"></i><span>${esc(x.title)}</span>${x.videoId || x.pages?.length ? `<button class="ai-ic" data-preview="${c}:${x.id}" title="معاينة"><i class="fa-solid fa-eye"></i></button>` : ""}<button class="ai-ic" data-edit="${c}:${x.id}" title="تعديل"><i class="fa-solid fa-pen"></i></button></div>`;
+    const slot = (key, name, ic, c, allowed) => (u) => { const xs = of(c, u.id);
+      return `<div class="u-slot ${xs.length ? "ok" : ""}"><div class="u-slot-h"><span class="u-ic"><i class="fa-solid ${ic}"></i></span><b>${name}</b>${xs.length ? '<i class="fa-solid fa-circle-check ok-ic"></i>' : '<span class="pill">ناقص</span>'}</div>
+        ${xs.map((x) => row(c, x, ic)).join("")}${allowed ? `<button class="btn sm light block" data-unit-add="${key}:${u.id}"><i class="fa-solid fa-plus"></i> ${xs.length ? "إضافة كمان" : "إضافة"}</button>` : ""}</div>`; };
+    const slots = [slot("lessons", "فيديو الشرح", "fa-circle-play", "lessons", canC), slot("notes", "الملزمة PDF", "fa-file-pdf", "notes", canC), slot("homework", "الواجب", "fa-book-open-reader", "homework", canE), slot("exams", "الامتحان", "fa-clipboard-check", "exams", canE)];
+    const loose = ["lessons", "notes", "homework", "exams"].reduce((t, c) => t + (S[c] || []).filter((x) => !unitIdOf(S.units, x)).length, 0);
+    $("#unitList").innerHTML = (units.length ? units.map((u) => { const doneN = ["lessons", "notes", "homework", "exams"].filter((c) => of(c, u.id).length).length;
+      return `<div class="unit-card"><div class="unit-head"><div class="unit-badge ltr">${esc(u.code)}</div><div class="tx"><h3 class="ltr" style="text-align:right">${esc(u.title || u.code)}</h3><small>${gradeChips(SET, u.grades)} ${doneN}/4 مكتمل</small></div>
+        <button class="btn sm light" data-unit-edit="${u.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="units:${u.id}"><i class="fa-solid fa-trash"></i></button></div>
+        <div class="unit-slots">${slots.map((f) => f(u)).join("")}</div></div>`; }).join("")
+      : `<div class="empty">ابدأ بإضافة أول وحدة، وبعدين ضيف لها الفيديو والملزمة والواجب والامتحان</div>`)
+      + (loose ? `<p class="muted" style="margin-top:1rem"><i class="fa-solid fa-circle-info"></i> فيه ${loose} عنصر مش متربوط بوحدة — افتحه من تبويبه واختار له الوحدة.</p>` : "");
+  }
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest("[data-unit-add]"), ue = e.target.closest("[data-unit-edit]");
+    if (ue) return unitForm(S.units.find((u) => u.id === ue.dataset.unitEdit));
+    if (!a) return; const [c, unitId] = a.dataset.unitAdd.split(":"), u = S.units.find((x) => x.id === unitId), pre = { unitId, unit: u.code, grades: u.grades || [] };
+    ["exams", "homework"].includes(c) ? examForm(c, { ...pre, title: `${c === "exams" ? "امتحان" : "واجب"} ${u.code}` }) : editForm(c, c === "notes" ? { ...pre, title: `ملزمة ${u.code}` } : pre);
+  });
+
   // ================= الاختبارات والواجبات
   const gradeTag = (x) => `${gradeChips(SET, x.grades)}${x.category ? ` <span class="pill">${esc(x.category)}</span>` : ""}`;
   const subsOf = (hwId) => (S.homeworkSubs || []).filter((r) => r.hwId === hwId);
@@ -254,8 +328,9 @@
     $("#list-exams").innerHTML = S.exams.length ? S.exams.map((x) => { let n = 0; try { n = JSON.parse(x.questions || "[]").length; } catch {}
       const solved = S.results.filter((r) => r.examId === x.id).length;
       return `<div class="item"><div class="ic"><i class="fa-solid fa-clipboard-check"></i></div><div class="tx"><h4>${esc(x.title)}</h4>
-      <small>${esc(x.unit || "")} • ${n} سؤال • ${x.durationMin || 0} دقيقة • حلّه ${solved} • <span class="pill gold">${planName(x.minPlan || 1)}+</span> ${gradeTag(x)}</small></div>
-      <button class="btn sm light" data-edit="exams:${x.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="exams:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`; }).join("") : `<div class="empty">لا توجد اختبارات بعد</div>`;
+      <small>${esc(x.unit || "")} • ${n} سؤال • ${x.durationMin || 0} دقيقة${x.maxAttempts ? ` • ${x.maxAttempts} محاولة` : ""}${x.closesAt ? ` • يقفل ${fmtDate(x.closesAt, true)}` : ""} • حلّه ${solved} • <span class="pill gold">${planName(x.minPlan || 1)}+</span> ${gradeTag(x)}</small></div>
+      <button class="btn sm light" data-edit="exams:${x.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="exams:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`; }).join("") : `<div class="empty">لا توجد امتحانات بعد</div>`;
+    renderUnits();
   }
   function renderHomework() {
     const list = [...(S.homework || [])].sort((a, b) => (b.dueAt || "").localeCompare(a.dueAt || ""));
@@ -265,6 +340,7 @@
       <small>📅 ${x.dueAt ? fmtDate(x.dueAt, true) : "بدون موعد"} ${over ? '<span class="pill no">انتهى الموعد</span>' : ""} • ${n} سؤال • سلّمه ${subs.length} • <span class="pill gold">${planName(x.minPlan || 1)}+</span> ${gradeTag(x)}</small></div>
       <button class="btn sm ${pend ? "shine" : "light"}" data-subs="${x.id}"><i class="fa-solid fa-list-check"></i> التسليمات ${pend ? `(${pend} للمراجعة)` : ""}</button>
       <button class="btn sm light" data-edit="homework:${x.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="homework:${x.id}"><i class="fa-solid fa-trash"></i></button></div>`; }).join("") : `<div class="empty">لا توجد واجبات بعد</div>`;
+    renderUnits();
   }
   $("#newExam").onclick = () => examForm("exams");
   $("#newHW").onclick = () => examForm("homework");
@@ -274,13 +350,17 @@
   document.addEventListener("change", (e) => { if (e.target.matches("[data-grade]")) e.target.parentElement.classList.toggle("on", e.target.checked); });
   function examForm(col, x = {}) {
     const hw = col === "homework"; let qs = []; try { qs = JSON.parse(x.questions || "[]"); } catch {}
-    const m = modal(`<h3>${x.id ? "تعديل" : "إضافة"} ${hw ? "واجب" : "اختبار"}</h3><form id="exF">
+    const m = modal(`<h3>${x.id ? "تعديل" : "إضافة"} ${hw ? "واجب" : "امتحان"}</h3><form id="exF">
       <div class="row"><div class="field"><label>العنوان</label><input name="title" value="${esc(x.title || "")}" required></div>
-      <div class="field"><label>الوحدة</label><input name="unit" value="${esc(x.unit || "")}"></div>
+      ${unitPicker(x.unitId || unitIdOf(S.units, x), false, "الوحدة")}
       ${hw ? `<div class="field"><label>آخر موعد للتسليم</label><input type="datetime-local" name="dueAt" value="${toLocal(x.dueAt)}" required></div>`
            : `<div class="field"><label>المدة بالدقائق (0 = مفتوح)</label><input type="number" name="durationMin" value="${x.durationMin ?? 15}" min="0"></div>`}
       <div class="field"><label>متاح من باقة</label><select name="minPlan">${planOpts(x.minPlan || 1)}</select></div>${catPicker(x.category)}</div>
       ${gradesPicker(x.grades || [])}
+      ${!hw ? `<div class="row"><div class="field"><label>يفتح من (اختياري)</label><input type="datetime-local" name="opensAt" value="${toLocal(x.opensAt)}"></div>
+        <div class="field"><label>يقفل في (اختياري)</label><input type="datetime-local" name="closesAt" value="${toLocal(x.closesAt)}"></div>
+        <div class="field"><label>عدد المحاولات المسموحة</label><select name="maxAttempts">${[[0, "مفتوح"], [1, "محاولة واحدة"], [2, "محاولتين"], [3, "3 محاولات"]].map(([v, t]) => `<option value="${v}" ${Number(x.maxAttempts || 0) === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+        <div class="field"><label>بعد التسليم</label><select name="showAnswers"><option value="1" ${x.showAnswers !== false ? "selected" : ""}>يشوف الإجابات الصحيحة</option><option value="0" ${x.showAnswers === false ? "selected" : ""}>يشوف درجته بس</option></select></div></div>` : ""}
       ${hw ? `<div class="field"><label>تعليمات للطالب (اختياري)</label><textarea name="instructions" rows="2">${esc(x.instructions || "")}</textarea></div>` : ""}
       <h4>الأسئلة</h4><div id="qbox">${(qs.length ? qs : [undefined]).map((q) => qEditor(q)).join("")}</div>
       <button type="button" class="btn light block" id="addQ"><i class="fa-solid fa-plus"></i> إضافة سؤال</button>
@@ -291,9 +371,11 @@
       e.preventDefault(); const f = e.target;
       try {
         const questions = readEditor(box); if (!questions.length) throw new Error("أضف سؤالًا واحدًا على الأقل");
-        const data = { title: f.title.value.trim(), unit: f.unit.value.trim(), minPlan: Number(f.minPlan.value), category: f.category.value, grades: readGrades(m.el), questions: JSON.stringify(questions) };
+        const unitId = f.unitId.value;
+        const data = { title: f.title.value.trim(), unitId, unit: S.units.find((u) => u.id === unitId)?.code || "", minPlan: Number(f.minPlan.value), category: f.category.value, grades: readGrades(m.el), questions: JSON.stringify(questions) };
         if (hw) Object.assign(data, { dueAt: new Date(f.dueAt.value).toISOString(), instructions: f.instructions.value.trim(), createdAt: x.createdAt || new Date().toISOString() });
-        else data.durationMin = Number(f.durationMin.value) || 0;
+        else Object.assign(data, { durationMin: Number(f.durationMin.value) || 0, opensAt: f.opensAt.value ? new Date(f.opensAt.value).toISOString() : "", closesAt: f.closesAt.value ? new Date(f.closesAt.value).toISOString() : "",
+          maxAttempts: Number(f.maxAttempts.value) || 0, showAnswers: f.showAnswers.value === "1" });
         await db.set(col, data, x.id);
         S[col] = await db.list(col); hw ? renderHomework() : renderExams(); renderOverview(); m.close(); toast("تم الحفظ ✓");
       } catch (err) { toast(err.message, "err"); }
@@ -389,7 +471,7 @@
   const ADM = { S, perms, owner, user, staff, refresh: () => { renderStudents(); renderOverview(); } };
   const ADMR = await initAdmin(ADM);
   if (can("messages")) mountInbox($("#inboxBox"), { user, name: owner ? "مستر عواد صيام" : staff.name || "فريق المستر", people: S.profiles });
-  renderOverview(); renderStudents(); ["lessons", "notes", "live"].forEach(renderList); renderExams(); renderHomework(); renderResults();
+  renderOverview(); renderStudents(); ["lessons", "notes", "live"].forEach(renderList); renderUnits(); renderExams(); renderHomework(); renderResults();
   if (owner && !SET.updatedAt) toast("ابدأ من ⚙️ الإعدادات: حط أسعار الباقات وبيانات الدفع");
   tabs();
 </script>

@@ -84,3 +84,9 @@ export const forGrade = (item, gid) => !item.grades?.length || item.grades.inclu
 // هل باقة الطالب فيها الميزة دي؟
 export const hasPerk = (S, level, perk) => !!level && !!S.plans?.[level]?.perks?.[perk];
 export const gradeChips = (S, ids) => (ids?.length ? ids.map((i) => `<span class="pill gchip">${gradeName(S, i)}</span>`).join(" ") : '<span class="pill">كل الصفوف</span>');
+
+// ---------------- الوحدات: كل وحدة فيها فيديوهات شرح + ملزمة PDF + واجب + امتحان
+export const sortUnits = (units) => [...units].sort((a, b) => (a.order || 0) - (b.order || 0) || (a.code || "").localeCompare(b.code || "", "en", { numeric: true }));
+// العنصر تبع أنهي وحدة؟ (unitId، أو اسم الوحدة القديم المكتوب نصًا)
+export const unitIdOf = (units, x) => (x.unitId && units.some((u) => u.id === x.unitId) ? x.unitId : units.find((u) => u.code && u.code === x.unit)?.id || "");
+export const unitLabel = (u) => (u ? [u.code, u.title].filter(Boolean).join(" — ") : "");

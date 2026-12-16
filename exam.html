@@ -6,7 +6,7 @@
 <title>اختبار | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=13">
+<link rel="stylesheet" href="assets/css/style.css?v=14">
 </head>
 <body>
 <main class="app wrap" style="max-width:820px">
@@ -30,6 +30,7 @@
   const P = new URLSearchParams(location.search), hwId = P.get("hw"), isHW = !!hwId, id = hwId || P.get("id");
   const col = isHW ? "homework" : "exams";
   $("#backLink").href = "student.html#" + (isHW ? "homework" : "exams");
+  if (P.get("from") === "units") $("#backLink").href = "student.html#lessons";
   const [item, sub, SET] = await Promise.all([db.get(col, id), db.get("subscriptions", user.id), getSettings()]);
   if (!item) { $("#title").textContent = isHW ? "الواجب غير موجود" : "الاختبار غير موجود"; throw 0; }
   document.title = (isHW ? "واجب: " : "اختبار: ") + item.title;
@@ -40,6 +41,14 @@
   if (isHW && !hasPerk(SET, lvl, "homework")) stop("الواجبات مش ضمن باقتك الحالية. <a href=\"student.html#subscribe\">رقّي باقتك</a>");
   if (!forGrade(item, gid)) stop("المحتوى ده مش موجّه لصفك الدراسي.");
 
+  let tries = [];
+  if (!isHW) {
+    const now = new Date();
+    if (item.opensAt && new Date(item.opensAt) > now) stop(`الامتحان ده هيفتح ${fmtDate(item.opensAt, true)}`);
+    if (item.closesAt && new Date(item.closesAt) < now) stop(`الامتحان ده قفل ${fmtDate(item.closesAt, true)}`);
+    tries = (await db.list("results", { studentId: user.id })).filter((r) => r.examId === id);
+    if (item.maxAttempts && tries.length >= item.maxAttempts) stop(`استخدمت كل المحاولات المسموحة (${item.maxAttempts}) • أفضل نتيجة: <b class="gold">${Math.max(...tries.map((r) => Math.round(r.score / r.total * 100)))}%</b>`);
+  }
   let Q = []; try { Q = JSON.parse(item.questions || "[]"); } catch {}
   const subId = `${id}_${user.id}`;
   const prev = isHW ? await db.get("homeworkSubs", subId) : null;
@@ -50,7 +59,8 @@
     const ans = JSON.parse(prev.answers || "[]"); fillAnswers(ans); showReview($("#qs"), Q, ans, JSON.parse(prev.results || "[]")); throw 0;
   }
   const tp = totalPoints(Q);
-  $("#intro").innerHTML = `<div class="card"><p>عدد الأسئلة: <b>${Q.length}</b> • الدرجة الكلية: <b>${tp}</b>${!isHW ? ` • المدة: <b>${item.durationMin ? item.durationMin + " دقيقة" : "مفتوحة"}</b>` : ""}</p>
+  $("#intro").innerHTML = `<div class="card"><p>عدد الأسئلة: <b>${Q.length}</b> • الدرجة الكلية: <b>${tp}</b>${!isHW ? ` • المدة: <b>${item.durationMin ? item.durationMin + " دقيقة" : "مفتوحة"}</b>` : ""}${!isHW && item.maxAttempts ? ` • المحاولة <b>${tries.length + 1}</b> من <b>${item.maxAttempts}</b>` : ""}</p>
+    ${!isHW && item.closesAt ? `<p>⏳ متاح لحد: <b>${fmtDate(item.closesAt, true)}</b></p>` : ""}
     ${isHW ? `<p>${item.instructions ? esc(item.instructions) + "<br>" : ""}📅 آخر موعد للتسليم: <b>${due ? fmtDate(item.dueAt, true) : "مفتوح"}</b> ${late ? '<span class="pill no">متأخر</span>' : ""}</p>` : ""}
     ${prev ? `<p class="pill gold">سلّمت قبل كده (${prev.score}/${prev.total}) — التسليم الجديد هيحل محل القديم</p>` : ""}
     <p class="muted">${Q.some((q) => ["paragraph", "correct", "transform"].includes(q.type)) ? "🤖 الأسئلة المقالية وأسئلة التصحيح وإعادة الصياغة بيصححها الذكاء الاصطناعي فورًا، والمعلم يقدر يراجعها. " : ""}${!isHW && item.durationMin ? "بمجرد الضغط على «ابدأ» يبدأ الوقت، وعند انتهائه يُسلَّم تلقائيًا." : ""}</p>
@@ -76,7 +86,8 @@
     const form = $("#qs"), btn = form.querySelector("[type=submit]"); if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> جاري التصحيح…'; }
     const answers = readAnswers(form, Q);
     const res = await gradeAll(Q, answers, (on) => { if (on && btn) btn.innerHTML = '<i class="fa-solid fa-robot"></i> الذكاء الاصطناعي بيصحح إجاباتك…'; });
-    btn?.remove(); showReview(form, Q, answers, res);
+    btn?.remove();
+    if (isHW || item.showAnswers !== false) showReview(form, Q, answers, res); else form.innerHTML = `<div class="card" style="text-align:center"><i class="fa-solid fa-lock gold"></i> الإجابات الصحيحة هتظهر بعد ما المستر يراجع الامتحان</div>`;
     const score = Math.round(res.reduce((t, r) => t + r.earned, 0) * 2) / 2, total = res.reduce((t, r) => t + r.max, 0);
     const pct = total ? Math.round(score / total * 100) : 0;
     if (pct >= 70) confetti();

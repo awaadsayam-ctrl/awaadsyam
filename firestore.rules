@@ -53,6 +53,7 @@ service cloud.firestore {
     // ---------- المحتوى ----------
     match /lessons/{id} { allow read: if signedIn(); allow write: if can('content'); }
     match /notes/{id}   { allow read: if signedIn(); allow write: if can('content'); }
+    match /units/{id}   { allow read: if signedIn(); allow write: if can('content') || can('exams'); }
     match /live/{id} {
       allow read: if signedIn(); allow write: if can('content');
       // إشارة الاتصال بالبث: كل طالب يكتب مستنده بس، والمعلم يرد عليه

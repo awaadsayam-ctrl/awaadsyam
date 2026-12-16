@@ -685,3 +685,30 @@ textarea.para { min-height: 180px; line-height: 1.8; font-size: 1.02rem; }
   .inbox { grid-template-columns: 1fr; } .inbox-thread { display: none; } .inbox.show-thread .inbox-thread { display: block; } .inbox.show-thread .inbox-list { display: none; }
   .ib-back { display: inline-block; background: rgba(255,255,255,.12); color: #fff; } .msn-thread, .inbox-list { height: calc(100dvh - 230px); }
 }
+
+/* ===================== الوحدات ===================== */
+.unit-card { background: #fff; border-radius: 22px; box-shadow: var(--shadow); padding: 1.1rem; margin-bottom: 1.1rem; }
+.unit-head { display: flex; align-items: center; gap: .8rem; margin-bottom: .9rem; }
+.unit-head .tx { flex: 1; min-width: 0; } .unit-head h3 { margin: 0; font-size: 1.15rem; } .unit-head small { color: var(--muted); }
+.unit-badge { flex: none; min-width: 64px; height: 56px; padding: 0 .6rem; border-radius: 16px; display: grid; place-items: center; background: radial-gradient(circle at 30% 20%, #1d2c5c, #0b1430); color: var(--gold); font-weight: 800; font-size: .9rem; text-align: center; line-height: 1.1; }
+.u-pct { font-size: 1.3rem; }
+.unit-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: .7rem; }
+.u-slot { border: 1.5px dashed var(--line); border-radius: 16px; padding: .7rem; display: flex; flex-direction: column; gap: .4rem; }
+.u-slot.ok { border-style: solid; border-color: #bfe8d3; background: #f6fcf9; }
+.u-slot-h { display: flex; align-items: center; gap: .4rem; } .u-slot-h b { flex: 1; font-size: .92rem; }
+.u-ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--gold2); color: #9a6f12; }
+.ok-ic { color: #1aa36b; }
+.u-it { display: flex; align-items: center; gap: .35rem; font-size: .85rem; background: #fff; border-radius: 10px; padding: .3rem .5rem; border: 1px solid var(--line); }
+.u-it span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: ltr; text-align: right; }
+.u-it .ai-ic { width: 26px; height: 26px; font-size: .75rem; }
+.unit-card.st .u-sec { margin-top: .7rem; } .unit-card.st .u-sec h4 { margin: 0 0 .4rem; color: #9a6f12; font-size: .95rem; }
+.unit-card.st .item { margin-bottom: .45rem; box-shadow: none; border: 1px solid var(--line); }
+@media (max-width: 900px) { .unit-slots { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .unit-slots { grid-template-columns: 1fr; } .unit-badge { min-width: 54px; height: 48px; font-size: .8rem; } }
+/* ===================== عارض الملزمة ===================== */
+.pages-view { max-height: 75vh; overflow-y: auto; display: flex; flex-direction: column; gap: .8rem; background: #e9edf5; padding: .8rem; border-radius: 16px; user-select: none; -webkit-user-select: none; }
+.pages-view .pg { flex: none; position: relative; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 14px rgba(11,20,48,.1); }
+.pages-view img { display: block; width: 100%; height: auto; pointer-events: none; -webkit-touch-callout: none; }
+.pg-wm { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-28deg); color: rgba(11,20,48,.13); font-weight: 800; font-size: clamp(1rem, 3.5vw, 2rem); pointer-events: none; direction: ltr; white-space: nowrap; }
+.pg-n { position: absolute; bottom: .4rem; left: .6rem; background: rgba(11,20,48,.7); color: #fff; border-radius: 99px; padding: .05em .6em; font-size: .72rem; }
+@media print { .pages-view { display: none !important; } }

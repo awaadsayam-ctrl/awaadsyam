@@ -26,7 +26,7 @@ export const planName = (lvl) => (globalThis.__PLANS?.[lvl]?.name || PLANS[lvl]?
 export const daysLeft = (sub) => (sub ? Math.max(0, Math.ceil((new Date(sub.expiresAt) - new Date()) / 864e5)) : 0);
 
 // ---------------------------------------------------------------- الهيدر
-const TAB_ICONS = { home: "fa-house", lessons: "fa-circle-play", exams: "fa-clipboard-check", notes: "fa-book-open", live: "fa-tower-broadcast", subscribe: "fa-credit-card", account: "fa-user",
+const TAB_ICONS = { home: "fa-house", lessons: "fa-layer-group", units: "fa-layer-group", homework: "fa-book-open-reader", messages: "fa-comments", exams: "fa-clipboard-check", notes: "fa-file-pdf", live: "fa-tower-broadcast", subscribe: "fa-credit-card", account: "fa-user",
   kids: "fa-children", code: "fa-key", overview: "fa-gauge-high", requests: "fa-inbox", students: "fa-user-graduate", studio: "fa-video", results: "fa-square-poll-vertical",
   finance: "fa-sack-dollar", settings: "fa-gear", staff: "fa-user-shield" };
 export function header(user, role, links = [], roleLabel = "") {

@@ -188,3 +188,33 @@ export async function uploadImage(file) {
   const j = await res.json(); if (!res.ok) throw new Error(j.error?.message || "تعذّر رفع الصورة");
   return j.secure_url;
 }
+
+// ---------------------------------------------------------------- الملزمة PDF
+// بنحوّل كل صفحة لصورة جوه المتصفح ونرفعها، فالطالب يقرأ الملزمة في المنصة من غير ملف PDF يتنزّل
+export async function pdfToPages(file, onProgress = () => {}) {
+  const pdfjs = await import("../vendor/pdf.min.mjs");
+  pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdf.worker.min.mjs", import.meta.url).href;
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const n = CLOUD ? doc.numPages : Math.min(doc.numPages, 6); // الوضع التجريبي: أول 6 صفحات بس
+  const W = CLOUD ? 1500 : 800, Q = CLOUD ? 0.85 : 0.6, pages = [];
+  for (let i = 1; i <= n; i++) {
+    const page = await doc.getPage(i), v1 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: W / v1.width });
+    const c = document.createElement("canvas"); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvasContext: ctx, viewport: vp, canvas: c }).promise;
+    if (!CLOUD) pages.push(c.toDataURL("image/jpeg", Q));
+    else {
+      const blob = await new Promise((r) => c.toBlob(r, "image/jpeg", Q));
+      const fd = new FormData(); fd.append("file", blob, `p${i}.jpg`); fd.append("upload_preset", CLOUDINARY.uploadPreset); fd.append("folder", "awaadsyam/notes");
+      const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY.cloudName}/image/upload`, { method: "POST", body: fd });
+      const j = await res.json(); if (!res.ok) throw new Error(j.error?.message || "تعذّر رفع صفحات الملزمة");
+      pages.push(j.secure_url);
+    }
+    onProgress(Math.round(i / n * 100), i, n);
+  }
+  return { pages, total: doc.numPages };
+}
+export function pagesViewerHTML(pages, mark) {
+  mark = String(mark).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  return `<div class="pages-view" oncontextmenu="return false">${pages.map((src, i) => `<div class="pg"><img src="${src}" alt="صفحة ${i + 1}" draggable="false" loading="lazy"><span class="pg-wm">${mark}</span><small class="pg-n">${i + 1} / ${pages.length}</small></div>`).join("")}</div>`;
+}
