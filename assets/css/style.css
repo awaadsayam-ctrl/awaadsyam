@@ -712,3 +712,8 @@ textarea.para { min-height: 180px; line-height: 1.8; font-size: 1.02rem; }
 .pg-wm { position: absolute; inset: 0; display: grid; place-items: center; transform: rotate(-28deg); color: rgba(11,20,48,.13); font-weight: 800; font-size: clamp(1rem, 3.5vw, 2rem); pointer-events: none; direction: ltr; white-space: nowrap; }
 .pg-n { position: absolute; bottom: .4rem; left: .6rem; background: rgba(11,20,48,.7); color: #fff; border-radius: 99px; padding: .05em .6em; font-size: .72rem; }
 @media print { .pages-view { display: none !important; } }
+/* اللايف: الوحدة والشرح */
+.live-topic { margin: .25rem 0 0; font-size: .88rem; color: var(--ink); white-space: pre-line; }
+.live-sub { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; color: #cfd6ea; font-size: .9rem; flex-basis: 100%; }
+.u-live { margin-top: .7rem; display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; font-size: .9rem; }
+.u-live b { color: var(--navy); }

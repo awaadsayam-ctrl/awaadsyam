@@ -6,7 +6,7 @@
 <title>لوحة التحكم | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=14">
+<link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body>
 <main class="app wrap">
@@ -165,8 +165,9 @@
       sub: (x) => `${x.unit || ""}${x.pages?.length ? " • " + x.pages.length + " صفحة" : ""}` },
     live: { title: "حصة لايف", icon: "fa-tower-broadcast", fields: [
       ["title", "عنوان الحصة", "text", true], ["startsAt", "الموعد", "datetime", true],
+      ["unitId", "تبع أنهي وحدة", "unit"], ["topic", "هيتشرح فيها إيه (يظهر للطلاب)", "textarea"],
       ["rec", "تسجيل الحصة بعد انتهائها", "video"], ["minPlan", "متاحة من باقة", "plan"], ["category", "التصنيف", "category"], ["grades", "", "grades"]],
-      sub: (x) => fmtDate(x.startsAt, true) },
+      sub: (x) => `${fmtDate(x.startsAt, true)}${x.unit ? " • " + x.unit : ""}${x.topic ? " • " + x.topic.split("\n")[0].slice(0, 60) : ""}` },
   };
   function renderList(col) {
     const sc = SCHEMA[col]; let items = [...S[col]];
@@ -310,7 +311,8 @@
     $("#unitList").innerHTML = (units.length ? units.map((u) => { const doneN = ["lessons", "notes", "homework", "exams"].filter((c) => of(c, u.id).length).length;
       return `<div class="unit-card"><div class="unit-head"><div class="unit-badge ltr">${esc(u.code)}</div><div class="tx"><h3 class="ltr" style="text-align:right">${esc(u.title || u.code)}</h3><small>${gradeChips(SET, u.grades)} ${doneN}/4 مكتمل</small></div>
         <button class="btn sm light" data-unit-edit="${u.id}"><i class="fa-solid fa-pen"></i></button><button class="btn sm danger" data-del="units:${u.id}"><i class="fa-solid fa-trash"></i></button></div>
-        <div class="unit-slots">${slots.map((f) => f(u)).join("")}</div></div>`; }).join("")
+        <div class="unit-slots">${slots.map((f) => f(u)).join("")}</div>
+        ${(() => { const lv = of("live", u.id); return `<div class="u-live"><b><i class="fa-solid fa-tower-broadcast"></i> حصص اللايف:</b> ${lv.length ? lv.map((x) => `<span class="pill">${esc(x.title)} • ${fmtDate(x.startsAt, true)}</span>`).join(" ") : '<span class="muted">مفيش</span>'} ${canC ? `<button class="btn sm light" data-unit-add="live:${u.id}"><i class="fa-solid fa-plus"></i> حصة لايف للوحدة</button>` : ""}</div>`; })()}</div>`; }).join("")
       : `<div class="empty">ابدأ بإضافة أول وحدة، وبعدين ضيف لها الفيديو والملزمة والواجب والامتحان</div>`)
       + (loose ? `<p class="muted" style="margin-top:1rem"><i class="fa-solid fa-circle-info"></i> فيه ${loose} عنصر مش متربوط بوحدة — افتحه من تبويبه واختار له الوحدة.</p>` : "");
   }
@@ -318,7 +320,7 @@
     const a = e.target.closest("[data-unit-add]"), ue = e.target.closest("[data-unit-edit]");
     if (ue) return unitForm(S.units.find((u) => u.id === ue.dataset.unitEdit));
     if (!a) return; const [c, unitId] = a.dataset.unitAdd.split(":"), u = S.units.find((x) => x.id === unitId), pre = { unitId, unit: u.code, grades: u.grades || [] };
-    ["exams", "homework"].includes(c) ? examForm(c, { ...pre, title: `${c === "exams" ? "امتحان" : "واجب"} ${u.code}` }) : editForm(c, c === "notes" ? { ...pre, title: `ملزمة ${u.code}` } : pre);
+    ["exams", "homework"].includes(c) ? examForm(c, { ...pre, title: `${c === "exams" ? "امتحان" : "واجب"} ${u.code}` }) : editForm(c, c === "notes" ? { ...pre, title: `ملزمة ${u.code}` } : c === "live" ? { ...pre, title: `لايف ${u.code}` } : pre);
   });
 
   // ================= الاختبارات والواجبات

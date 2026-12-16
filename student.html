@@ -6,7 +6,7 @@
 <title>لوحة الطالب | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=14">
+<link rel="stylesheet" href="assets/css/style.css?v=15">
 </head>
 <body>
 <main class="app wrap">
@@ -129,16 +129,16 @@
     const shown = lessons.filter((l) => !catSel || l.category === catSel);
     const chips = cats.length ? `<div class="cat-chips"><button class="${!catSel ? "on" : ""}" data-cat="">الكل</button>${cats.map((c) => `<button class="${c === catSel ? "on" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>` : "";
     const groups = [...units.map((u) => ({ u, id: u.id })), { u: null, id: "" }].map(({ u, id }) => ({ u,
-      ls: shown.filter((x) => uOf(x) === id), ns: catSel ? [] : notes.filter((x) => uOf(x) === id), hs: catSel ? [] : homework.filter((x) => uOf(x) === id), es: catSel ? [] : exams.filter((x) => uOf(x) === id) }))
-      .filter((g) => g.ls.length + g.ns.length + g.hs.length + g.es.length);
+      lv: catSel ? [] : live.filter((x) => uOf(x) === id), ls: shown.filter((x) => uOf(x) === id), ns: catSel ? [] : notes.filter((x) => uOf(x) === id), hs: catSel ? [] : homework.filter((x) => uOf(x) === id), es: catSel ? [] : exams.filter((x) => uOf(x) === id) }))
+      .filter((g) => g.ls.length + g.ns.length + g.hs.length + g.es.length + g.lv.length);
     const sec = (title, ic, items) => items ? `<div class="u-sec"><h4><i class="fa-solid ${ic}"></i> ${title}</h4>${items}</div>` : "";
-    $("#lessonList").innerHTML = chips + (groups.length ? groups.map(({ u, ls, ns, hs, es }) => {
+    $("#lessonList").innerHTML = chips + (groups.length ? groups.map(({ u, ls, ns, hs, es, lv }) => {
       const steps = [...ls.map((l) => done.has(l.id)), ...hs.map((h) => !!hwSubBy[h.id]), ...es.map((x) => !!resByExamAll[x.id])];
       const p = steps.length ? Math.round(steps.filter(Boolean).length / steps.length * 100) : 0;
       return `<div class="unit-card st"><div class="unit-head"><div class="unit-badge ltr">${esc(u ? u.code : "+")}</div><div class="tx"><h3 class="ltr" style="text-align:right">${esc(u ? u.title || u.code : "دروس إضافية")}</h3>
         ${u?.description ? `<small>${esc(u.description)}</small>` : ""}<div class="bar" style="margin-top:.4rem"><i style="width:${p}%"></i></div></div><b class="gold u-pct">${p}%</b></div>
         ${sec("فيديوهات الشرح", "fa-circle-play", ls.map(lessonItem).join(""))}${sec("الملزمة", "fa-file-pdf", ns.map(noteItem).join(""))}
-        ${sec("الواجب", "fa-book-open-reader", hs.map(hwItem).join(""))}${sec("الامتحان", "fa-clipboard-check", es.map(examItem).join(""))}</div>`; }).join("")
+        ${sec("الواجب", "fa-book-open-reader", hs.map(hwItem).join(""))}${sec("الامتحان", "fa-clipboard-check", es.map(examItem).join(""))}${sec("حصص اللايف", "fa-tower-broadcast", lv.map(liveItem).join(""))}</div>`; }).join("")
       : `<div class="empty">لا توجد وحدات بعد</div>`);
   }
   renderLessons();
@@ -200,7 +200,8 @@
       : past ? (v.recordingUrl || v.recId ? `<button class="btn sm light" data-rec="${v.id}"><i class="fa-solid fa-play"></i> التسجيل</button>` : `<span class="pill">انتهت</span>`)
       : `<a class="btn sm light" href="live.html?id=${encodeURIComponent(v.id)}">صفحة البث</a>`;
     return `<div class="item ${ok ? "" : "locked"}"><div class="ic" style="${on ? "background:var(--red);color:#fff" : ""}"><i class="fa-solid fa-tower-broadcast"></i></div>
-      <div class="tx"><h4>${esc(v.title)} ${on ? '<span class="pill no">LIVE</span>' : ""}</h4><small>${fmtDate(v.startsAt, true)}</small></div>${act}</div>`;
+      <div class="tx"><h4>${esc(v.title)} ${on ? '<span class="pill no">LIVE</span>' : ""}</h4><small>${fmtDate(v.startsAt, true)}${uOf(v) ? ` • <span class="ltr">${esc(unitsAll.find((u) => u.id === uOf(v))?.code || "")}</span>` : ""}</small>
+      ${v.topic ? `<p class="live-topic">📌 ${esc(v.topic)}</p>` : ""}</div>${act}</div>`;
   }
   live.sort((a, b) => b.startsAt.localeCompare(a.startsAt));
   $("#liveList").innerHTML = live.length ? live.map(liveItem).join("") : `<div class="empty">لا توجد حصص لايف بعد</div>`;
