@@ -717,3 +717,14 @@ textarea.para { min-height: 180px; line-height: 1.8; font-size: 1.02rem; }
 .live-sub { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; color: #cfd6ea; font-size: .9rem; flex-basis: 100%; }
 .u-live { margin-top: .7rem; display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; font-size: .9rem; }
 .u-live b { color: var(--navy); }
+/* اللايف: التحكم في الشات والحضور */
+.ctl-btns { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.cm-tools { display: inline-flex; gap: .2rem; margin-inline-start: .4rem; opacity: 0; transition: .2s; }
+.cmsg:hover .cm-tools { opacity: 1; }
+.cm-tools button, .p-tools button { background: rgba(255,255,255,.08); border: 0; color: #cfd6ea; width: 26px; height: 26px; border-radius: 8px; cursor: pointer; font-size: .75rem; }
+.cm-tools button:hover, .p-tools button:hover { background: rgba(212,165,55,.25); color: var(--gold); }
+.p-tools { display: inline-flex; gap: .25rem; margin-inline-start: auto; }
+.p-tools button.on { background: rgba(229,72,77,.25); color: #ff8a8e; }
+.p-tools button.kick:hover { background: rgba(229,72,77,.35); color: #fff; }
+.chat-form input:disabled { opacity: .7; cursor: not-allowed; }
+@media (hover: none) { .cm-tools { opacity: 1; } }

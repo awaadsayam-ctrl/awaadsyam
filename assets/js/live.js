@@ -16,8 +16,8 @@ function iceDone(pc, ms = 2500) {
 
 // ===================================================== المعلم (المذيع)
 export class Broadcaster {
-  constructor(liveId, stream, { onViewers } = {}) {
-    this.id = liveId; this.stream = stream; this.pcs = new Map(); this.onViewers = onViewers || (() => {});
+  constructor(liveId, stream, { onViewers, isBlocked } = {}) {
+    this.id = liveId; this.stream = stream; this.pcs = new Map(); this.onViewers = onViewers || (() => {}); this.isBlocked = isBlocked || (() => false);
     this.peersCol = `live/${liveId}/peers`;
   }
   async start(session) {
@@ -26,6 +26,7 @@ export class Broadcaster {
   }
   async _handle(r) {
     const cur = this.pcs.get(r.id);
+    if (this.isBlocked(r.id)) { if (cur) { cur.pc.close(); this.pcs.delete(r.id); } return; }
     if (!r.offer || r.left) { if (cur && r.left) { cur.pc.close(); this.pcs.delete(r.id); } return; }
     if (cur && cur.nonce === r.nonce) return; // متعامل معاه
     if (cur) cur.pc.close();
@@ -44,6 +45,7 @@ export class Broadcaster {
     const list = [...this.pcs.entries()].map(([uid, e]) => ({ uid, name: e.name, state: e.pc.connectionState, hand: this.rows?.find((x) => x.id === uid)?.hand }));
     this.onViewers(list);
   }
+  kick(uid) { const e = this.pcs.get(uid); if (e) { e.pc.close(); this.pcs.delete(uid); } this._report(); }
   stop() { this.unsub?.(); this.pcs.forEach((e) => e.pc.close()); this.pcs.clear(); }
 }
 

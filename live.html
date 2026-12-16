@@ -6,7 +6,7 @@
 <title>البث المباشر | عواد صيام</title>
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=15">
+<link rel="stylesheet" href="assets/css/style.css?v=16">
 </head>
 <body class="live-page">
 <main class="app wrap-wide">
@@ -54,12 +54,22 @@
 
   // ---------------- الشات والحضور
   let chatUnsub = null, session = L.liveSession || "";
+  let lastChat = [];
   const renderChat = (rows) => {
+    lastChat = rows;
     const box = $("#chatMsgs"); const near = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
-    box.innerHTML = rows.length ? rows.map((m) => `<div class="cmsg ${m.role === "teacher" ? "t" : ""} ${m.uid === user.id ? "me" : ""}"><b>${esc(m.name)}${m.role === "teacher" ? ' <i class="fa-solid fa-circle-check"></i>' : ""}</b><span>${esc(m.text)}</span></div>`).join("") : '<p class="muted center">لسه مفيش رسايل… قول أهلًا 👋</p>';
+    const muted = L.chatMuted || [];
+    box.innerHTML = rows.length ? rows.map((m) => `<div class="cmsg ${m.role === "teacher" ? "t" : ""} ${m.uid === user.id ? "me" : ""}"><b>${esc(m.name)}${m.role === "teacher" ? ' <i class="fa-solid fa-circle-check"></i>' : ""}
+      ${isHost && m.role !== "teacher" ? `<span class="cm-tools"><button data-mute="${m.uid}" data-name="${esc(m.name)}" title="${muted.includes(m.uid) ? "السماح له بالكتابة" : "منعه من الكتابة"}"><i class="fa-solid ${muted.includes(m.uid) ? "fa-comment" : "fa-comment-slash"}"></i></button><button data-kick="${m.uid}" data-name="${esc(m.name)}" title="إخراجه من الحصة"><i class="fa-solid fa-user-xmark"></i></button></span>` : ""}</b><span>${esc(m.text)}</span></div>`).join("") : '<p class="muted center">لسه مفيش رسايل… قول أهلًا 👋</p>';
     if (near) box.scrollTop = box.scrollHeight;
   };
-  const startChat = async (s) => { chatUnsub?.(); session = s; chatUnsub = await watchChat(id, s, renderChat); };
+  const updateChatBox = () => {
+    const inp = $("#chatForm input"), btn = $("#chatForm button"); if (!inp) return;
+    const blocked = !isHost && (L.chatLocked || (L.chatMuted || []).includes(user.id));
+    inp.disabled = btn.disabled = blocked;
+    inp.placeholder = isHost ? (L.chatLocked ? "الشات مقفول للطلاب — إنت بس اللي تقدر تكتب" : "اكتب رسالتك…") : L.chatLocked ? "🔒 المستر قفل الشات" : (L.chatMuted || []).includes(user.id) ? "🔇 المستر منعك من الكتابة في الشات" : "اكتب رسالتك…";
+  };
+  const startChat = async (s) => { chatUnsub?.(); session = s; chatUnsub = await watchChat(id, s, renderChat); updateChatBox(); };
   $("#chatForm").onsubmit = async (e) => {
     e.preventDefault(); const inp = $("input", e.target), t = inp.value.trim(); if (!t || !session) return;
     inp.value = ""; try { await sendChat(id, session, user, myName, t, isHost ? "teacher" : "student"); } catch (err) { toast(err.message, "err"); }
@@ -89,23 +99,44 @@
       try { await studio.open(mode, { mic: true }); } catch { studio.close(); return toast("لازم تسمح بالوصول للشاشة/الكاميرا/المايك", "err"); }
       studio.onScreenEnd = () => endLive();
       const stream = studio.stream(); const s = Math.random().toString(36).slice(2, 10); const now = new Date().toISOString();
-      await db.update("live", id, { liveStatus: "live", liveSession: s, liveStartedAt: now });
-      bc = new Broadcaster(id, stream, { onViewers: renderPeople }); await bc.start(s); await startChat(s);
+      L = { ...L, chatLocked: false, chatMuted: [], kicked: [] };
+      await db.update("live", id, { liveStatus: "live", liveSession: s, liveStartedAt: now, chatLocked: false, chatMuted: [], kicked: [] });
+      bc = new Broadcaster(id, stream, { onViewers: renderPeople, isBlocked: (uid) => (L.kicked || []).includes(uid) }); await bc.start(s); await startChat(s);
       if (recOn) studio.start();
       $("#waiting").hidden = true; $("#hostCanvas").hidden = false; $("#lBadge").hidden = false; startTimer(now);
-      ctl(`<div class="ctl-row"><span class="muted"><i class="fa-solid fa-circle-info"></i> سيب الصفحة دي مفتوحة طول البث. ${recOn ? "البث بيتسجّل 🎥" : ""}</span>
-        <button class="btn navy xl" id="endLive"><i class="fa-solid fa-stop"></i> إنهاء البث</button></div>`);
-      $("#endLive").onclick = () => confirm("إنهاء البث لكل الطلاب؟") && endLive();
+      liveCtl();
       window.onbeforeunload = (e) => { e.preventDefault(); e.returnValue = ""; };
       toast("أنت على الهواء الآن 🔴");
     }
+    function liveCtl() {
+      ctl(`<div class="ctl-row"><span class="muted"><i class="fa-solid fa-circle-info"></i> سيب الصفحة دي مفتوحة طول البث. ${recOn ? "البث بيتسجّل 🎥" : ""}</span>
+        <div class="ctl-btns"><button class="btn ${L.chatLocked ? "shine" : "light"}" id="lockChat"><i class="fa-solid ${L.chatLocked ? "fa-lock-open" : "fa-lock"}"></i> ${L.chatLocked ? "افتح الشات" : "اقفل الشات"}</button>
+        <button class="btn navy xl" id="endLive"><i class="fa-solid fa-stop"></i> إنهاء البث</button></div></div>`);
+      $("#endLive").onclick = () => confirm("إنهاء البث لكل الطلاب؟") && endLive();
+      $("#lockChat").onclick = async () => { const v = !L.chatLocked; await setLive({ chatLocked: v }); liveCtl(); toast(v ? "الشات اتقفل، الطلاب مش هيقدروا يكتبوا 🔒" : "الشات اتفتح ✓"); };
+    }
+    async function setLive(patch) { Object.assign(L, patch); try { await db.update("live", id, patch); } catch (err) { toast(err.message, "err"); } updateChatBox(); renderChat(lastChat); bc && renderPeople(bc._list || []); }
+    async function toggleMute(uid, name) {
+      const m = new Set(L.chatMuted || []); const on = !m.has(uid); on ? m.add(uid) : m.delete(uid);
+      await setLive({ chatMuted: [...m] }); toast(on ? `${name} مش هيقدر يكتب في الشات` : `${name} يقدر يكتب تاني`);
+    }
+    async function kick(uid, name) {
+      if (!confirm(`إخراج ${name} من الحصة؟ مش هيقدر يرجع للبث ده تاني.`)) return;
+      await setLive({ kicked: [...new Set([...(L.kicked || []), uid])] }); bc?.kick(uid); toast(`تم إخراج ${name} من الحصة`);
+    }
+    document.addEventListener("click", (e) => {
+      const mu = e.target.closest("[data-mute]"), k = e.target.closest("[data-kick]");
+      if (mu) toggleMute(mu.dataset.mute, mu.dataset.name); if (k) kick(k.dataset.kick, k.dataset.name);
+    });
     let lastCount = -1;
     function renderPeople(list) {
+      if (bc) bc._list = list;
       const live = list.filter((x) => x.state === "connected");
       $("#vCount").textContent = live.length;
       if (live.length !== lastCount) { lastCount = live.length; db.update("live", id, { viewers: live.length }).catch(() => {}); }
       $("#people").innerHTML = list.length ? list.sort((a, b) => (b.hand ? 1 : 0) - (a.hand ? 1 : 0)).map((p) => `<div class="person"><span class="av">${esc((p.name || "?")[0])}</span><span>${esc(p.name)}</span>
-        ${p.hand ? '<span class="hand">✋</span>' : ""}<small class="st ${p.state}">${{ connected: "متصل", connecting: "بيتصل…", new: "بيتصل…", failed: "انقطع", disconnected: "ضعيف" }[p.state] || p.state}</small></div>`).join("") : '<p class="muted center">لسه محدش دخل</p>';
+        ${p.hand ? '<span class="hand">✋</span>' : ""}<small class="st ${p.state}">${{ connected: "متصل", connecting: "بيتصل…", new: "بيتصل…", failed: "انقطع", disconnected: "ضعيف" }[p.state] || p.state}</small>
+        <span class="p-tools"><button class="${(L.chatMuted || []).includes(p.uid) ? "on" : ""}" data-mute="${p.uid}" data-name="${esc(p.name)}" title="${(L.chatMuted || []).includes(p.uid) ? "السماح له بالكتابة" : "منعه من الكتابة في الشات"}"><i class="fa-solid ${(L.chatMuted || []).includes(p.uid) ? "fa-comment-slash" : "fa-comment"}"></i></button><button class="kick" data-kick="${p.uid}" data-name="${esc(p.name)}" title="إخراجه من الحصة"><i class="fa-solid fa-user-xmark"></i></button></span></div>`).join("") : '<p class="muted center">لسه محدش دخل</p>';
       const hands = list.filter((p) => p.hand).length; $("[data-st=people]").classList.toggle("ping", hands > 0);
     }
     async function endLive() {
@@ -150,8 +181,15 @@
     const ctlStudent = () => ($("#controls").innerHTML = `<div class="ctl-row"><button class="btn ${handUp ? "shine" : "light"}" id="handBtn">✋ ${handUp ? "نزّل إيدك" : "ارفع إيدك"}</button><span class="muted" id="lvInfo"></span></div>`,
       $("#handBtn").onclick = async () => { handUp = !handUp; await viewer.hand(handUp); ctlStudent(); });
     let joined = "";
+    let out = false;
     await db.watchDoc("live", id, async (d) => {
-      if (!d) return; L = d;
+      if (!d || out) return; L = d; updateChatBox(); renderChat(lastChat);
+      if (d.liveStatus === "live" && (d.kicked || []).includes(user.id)) {
+        out = true; viewer.close(true); chatUnsub?.(); clearInterval(tick);
+        vid.srcObject = null; vid.hidden = true; wm.hidden = true; $("#unmute").hidden = true; $("#lBadge").hidden = true; $("#lTimer").hidden = true;
+        $("#waiting").hidden = false; $("#wTitle").textContent = "المستر أخرجك من الحصة"; $("#wSub").innerHTML = 'لو فيه سوء فهم، كلّم المستر من <a href="student.html#messages">الرسائل</a>.';
+        $("#controls").innerHTML = ""; $("#chatForm").hidden = true; $("#chatMsgs").innerHTML = ""; return;
+      }
       if (d.liveStatus === "live" && d.liveSession && joined !== d.liveSession) {
         joined = d.liveSession; $("#lBadge").hidden = false; startTimer(d.liveStartedAt); await startChat(d.liveSession); ctlStudent(); viewer.connect(d.liveSession);
       }

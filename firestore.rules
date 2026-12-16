@@ -56,16 +56,20 @@ service cloud.firestore {
     match /units/{id}   { allow read: if signedIn(); allow write: if can('content') || can('exams'); }
     match /live/{id} {
       allow read: if signedIn(); allow write: if can('content');
+      function liveDoc() { return get(/databases/$(database)/documents/live/$(id)).data; }
+      function kickedOut() { return me() in liveDoc().get('kicked', []); }
+      function canChat() { return !liveDoc().get('chatLocked', false) && !(me() in liveDoc().get('chatMuted', [])) && !kickedOut(); }
       // إشارة الاتصال بالبث: كل طالب يكتب مستنده بس، والمعلم يرد عليه
       match /peers/{uid} {
         allow read: if can('content') || (signedIn() && uid == me());
-        allow create, update: if (signedIn() && uid == me()) || can('content');
+        allow create, update: if (signedIn() && uid == me() && !kickedOut()) || can('content');
         allow delete: if can('content');
       }
       // الشات المباشر
       match /chat/{m} {
         allow read: if signedIn();
-        allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.text.size() <= 400;
+        allow create: if signedIn() && request.resource.data.uid == me() && request.resource.data.text.size() <= 400
+                      && (can('content') || canChat());
         allow delete: if can('content');
       }
     }
