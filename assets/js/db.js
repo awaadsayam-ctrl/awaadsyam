@@ -44,7 +44,7 @@ const fbErr = (e) => {
 };
 
 // ---------------------------------------------------------------- Demo
-const KEY = "awad_demo_v5";
+const KEY = "awad_demo_v6";
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 function seed() {
   const now = Date.now(), day = 864e5;
@@ -74,7 +74,7 @@ function seed() {
     users,
     session: null,
     profiles: [
-      { id: "s1", name: "أحمد محمد", phone: "01000000001", role: "student", grade: "الأول الثانوي", gradeId: "g10", parentId: "p1", createdAt: iso(-20 * day) },
+      { id: "s1", name: "أحمد محمد", phone: "01000000001", role: "student", grade: "الأول بكالوريا", gradeId: "g10", parentId: "p1", createdAt: iso(-20 * day) },
       { id: "p1", name: "محمد علي", phone: "01000000002", role: "parent", createdAt: iso(-20 * day) },
     ],
     subscriptions: [{ id: "s1", plan: 2, expiresAt: iso(25 * day), updatedAt: iso(-5 * day) }],
@@ -122,7 +122,7 @@ function seed() {
         { type: "paragraph", text: "My favourite hobby", minWords: 60, maxWords: 100, hints: "what – when – why – how you feel", rubric: "Grammar 4, Vocabulary 3, Organisation 3", points: 10 },
       ]) }],
     homeworkSubs: [],
-    conversations: [{ id: "s1", userId: "s1", userName: "أحمد محمد", role: "student", phone: "01000000001", grade: "الأول الثانوي", lastText: "تمام يا أحمد، راجع الدرس وقولّي", lastAt: iso(-0.1 * day), lastFrom: "teacher", readUserAt: iso(-0.5 * day), readTeacherAt: iso(-0.1 * day) }],
+    conversations: [{ id: "s1", userId: "s1", userName: "أحمد محمد", role: "student", phone: "01000000001", grade: "الأول بكالوريا", lastText: "تمام يا أحمد، راجع الدرس وقولّي", lastAt: iso(-0.1 * day), lastFrom: "teacher", readUserAt: iso(-0.5 * day), readTeacherAt: iso(-0.1 * day) }],
     "conversations/s1/msgs": [
       { id: "m1", from: "user", name: "أحمد محمد", text: "مستر، مش فاهم الفرق بين Present Perfect و Past Simple", at: iso(-0.2 * day) },
       { id: "m2", from: "teacher", name: "مستر عواد صيام", text: "تمام يا أحمد، راجع الدرس وقولّي", at: iso(-0.1 * day) },

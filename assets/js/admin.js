@@ -183,7 +183,7 @@ export async function initAdmin(ctx) {
       <div class="section-title"><h2>🤖 المساعد الذكي</h2></div>
       <div class="card"><label class="st-opt"><input type="checkbox" id="aiOn" ${ST.ai?.enabled === false ? "" : "checked"}> <span>تفعيل المساعد الذكي Mr. Awad AI للطلاب</span></label>
         <div class="row" style="margin-top:.8rem"><div class="field"><label>عدد الأسئلة المسموح لكل طالب في اليوم</label><input type="number" id="aiLimit" min="1" max="500" value="${ST.ai?.dailyLimit ?? 40}"></div></div>
-        <div class="field"><label>تعليمات إضافية للمساعد (أسلوبك في الشرح، أشياء يركّز عليها أو يتجنبها)</label><textarea id="aiExtra" rows="3" placeholder="مثال: استخدم أمثلة من منهج الصف الثالث الثانوي، وذكّر الطلاب بحصة المراجعة يوم الخميس">${esc(ST.ai?.extra || "")}</textarea></div></div>
+        <div class="field"><label>تعليمات إضافية للمساعد (أسلوبك في الشرح، أشياء يركّز عليها أو يتجنبها)</label><textarea id="aiExtra" rows="3" placeholder="مثال: استخدم أمثلة من منهج الصف الثالث بكالوريا، وذكّر الطلاب بحصة المراجعة يوم الخميس">${esc(ST.ai?.extra || "")}</textarea></div></div>
       <button class="btn shine xl block" id="saveSet" style="margin-top:1.4rem"><i class="fa-solid fa-floppy-disk"></i> حفظ كل الإعدادات</button>`;
     const prev = () => { const p = Number(box.querySelector('[data-plan="2"] [data-f=price]').value) || 0; $("#durPreview").textContent = p ? "مثال الباقة الذهبية: " + [1, 3, 6, 12].map((m) => `${m} ش = ${money(Math.round(p * m * (1 - (Number(box.querySelector(`[data-dur="${m}"]`).value) || 0) / 100)), ST.currency)}`).join(" • ") : ""; };
     box.addEventListener("input", prev); prev();

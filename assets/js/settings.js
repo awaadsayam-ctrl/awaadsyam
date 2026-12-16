@@ -24,7 +24,7 @@ export const ALL_PERMS = Object.fromEntries(Object.keys(PERMS).map((k) => [k, tr
 export const PERKS = { live: "حصص البث المباشر", notes: "المذكرات", homework: "الواجبات", ai: "المساعد الذكي", messages: "مراسلة المعلم" };
 export const DEFAULT_GRADES = [
   { id: "g7", name: "الأول الإعدادي" }, { id: "g8", name: "الثاني الإعدادي" }, { id: "g9", name: "الثالث الإعدادي" },
-  { id: "g10", name: "الأول الثانوي" }, { id: "g11", name: "الثاني الثانوي" }, { id: "g12", name: "الثالث الثانوي" },
+  { id: "g10", name: "الأول بكالوريا" }, { id: "g11", name: "الثاني بكالوريا" }, { id: "g12", name: "الثالث بكالوريا" },
 ];
 export const DEFAULT_CATEGORIES = ["قواعد Grammar", "مفردات Vocabulary", "قراءة Reading", "كتابة Writing", "استماع Listening", "مراجعة وامتحانات"];
 const DEFAULT_PERKS = { 1: { homework: true, messages: true }, 2: { live: true, notes: true, homework: true, ai: true, messages: true }, 3: { live: true, notes: true, homework: true, ai: true, messages: true } };
@@ -50,7 +50,7 @@ export async function getSettings(force = false) {
   cache = { ...DEFAULTS, ...(s || {}) };
   cache.plans = s?.plans && Object.keys(s.plans).length ? s.plans : DEFAULTS.plans;
   Object.entries(cache.plans).forEach(([k, p]) => { if (!p.perks) p.perks = { ...(DEFAULT_PERKS[k] || DEFAULT_PERKS[3]) }; });
-  cache.grades = s?.grades?.length ? s.grades : DEFAULT_GRADES;
+  cache.grades = (s?.grades?.length ? s.grades : DEFAULT_GRADES).map((g) => ({ ...g, name: g.name.replace(/^(الأول|الثاني|الثالث) الثانوي$/, "$1 بكالوريا") }));
   cache.categories = s?.categories?.length ? s.categories : DEFAULT_CATEGORIES;
   cache.durations = { ...DEFAULTS.durations, ...(s?.durations || {}) };
   cache.payment = { ...DEFAULTS.payment, ...(s?.payment || {}) };
@@ -76,7 +76,7 @@ export const gradeName = (S, id) => S.grades.find((g) => g.id === id)?.name || "
 export function studentGradeId(S, profile) {
   if (!profile) return "";
   if (profile.gradeId) return profile.gradeId;
-  const n = (profile.grade || "").replace("المتوسط", "الإعدادي");
+  const n = (profile.grade || "").replace("المتوسط", "الإعدادي").replace("الثانوي", "بكالوريا");
   return S.grades.find((g) => g.name === n)?.id || "";
 }
 // هل العنصر موجّه لصف الطالب؟ (بدون صفوف محددة = للجميع)
