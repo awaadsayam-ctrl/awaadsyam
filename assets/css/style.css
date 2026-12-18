@@ -749,6 +749,8 @@ textarea.para { min-height: 180px; line-height: 1.8; font-size: 1.02rem; }
 .socials { display: flex; justify-content: center; gap: .8rem; margin-top: 1.1rem; }
 .soc { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; font-size: 1.3rem; color: #fff; background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12); transition: .25s; }
 .soc:hover { transform: translateY(-3px); color: #fff; }
-.soc.wa:hover { background: #25d366; border-color: #25d366; }
-.soc.fb:hover { background: #1877f2; border-color: #1877f2; }
-.soc.yt:hover { background: #ff0000; border-color: #ff0000; }
+.soc.wa:hover, .soc.whatsapp:hover { background: #25d366; border-color: #25d366; }
+.soc.fb:hover, .soc.facebook:hover { background: #1877f2; border-color: #1877f2; }
+.soc.yt:hover, .soc.youtube:hover { background: #ff0000; border-color: #ff0000; }
+.soc.instagram:hover { background: linear-gradient(45deg, #f09433, #dc2743, #bc1888); border-color: transparent; }
+.soc.tiktok:hover { background: #000; border-color: #25f4ee; }

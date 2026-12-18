@@ -36,6 +36,8 @@ export const DEFAULTS = {
   whatsapp: WHATSAPP,
   plans: JSON.parse(JSON.stringify(PLANS)),
   durations: { 1: 0, 3: 10, 6: 15, 12: 20 }, // نسبة الخصم حسب عدد الشهور
+  // روابط السوشيال ميديا اللي بتظهر في آخر الصفحة الرئيسية (الفاضي مش بيظهر)
+  social: { whatsapp: "201097388179", facebook: "https://www.facebook.com/profile.php?id=100076303531675", youtube: "https://youtube.com/@awaadsyam", instagram: "", tiktok: "" },
   payment: {
     instructions: "حوّل قيمة الاشتراك على إحدى طرق الدفع، وارفع صورة الإيصال، وهيتم تفعيل اشتراكك خلال 24 ساعة.",
     methods: [],
@@ -54,8 +56,24 @@ export async function getSettings(force = false) {
   cache.categories = s?.categories?.length ? s.categories : DEFAULT_CATEGORIES;
   cache.durations = { ...DEFAULTS.durations, ...(s?.durations || {}) };
   cache.payment = { ...DEFAULTS.payment, ...(s?.payment || {}) };
+  cache.social = { ...DEFAULTS.social, ...(s?.social || {}) };
   globalThis.__PLANS = cache.plans;
   return cache;
+}
+export const SOCIALS = [
+  ["whatsapp", "واتساب", "fa-whatsapp", "رقم الواتساب (مثال 01097388179)"],
+  ["facebook", "فيسبوك", "fa-facebook-f", "رابط صفحة الفيسبوك"],
+  ["youtube", "يوتيوب", "fa-youtube", "رابط قناة اليوتيوب"],
+  ["instagram", "إنستجرام", "fa-instagram", "رابط حساب الإنستجرام"],
+  ["tiktok", "تيك توك", "fa-tiktok", "رابط حساب التيك توك"],
+];
+// تحويل رقم الواتساب المصري لصيغة دولية: 010… → 2010…
+export const waNumber = (v) => { let d = String(v || "").replace(/[٠-٩]/g, (c) => "٠١٢٣٤٥٦٧٨٩".indexOf(c)).replace(/\D/g, ""); if (d.startsWith("00")) d = d.slice(2); if (d.startsWith("0")) d = "2" + d; return d; };
+export function socialLinks(SET) {
+  const s = SET.social || {};
+  return SOCIALS.map(([k, name, icon]) => { let v = (s[k] || "").trim(); if (!v) return null;
+    const href = k === "whatsapp" ? `https://wa.me/${waNumber(v)}` : /^https?:\/\//.test(v) ? v : "https://" + v;
+    return { k, name, icon, href }; }).filter(Boolean);
 }
 export async function saveSettings(patch) {
   const cur = await getSettings(true);

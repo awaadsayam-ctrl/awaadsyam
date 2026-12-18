@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/img/favicon-32.png">
 <link rel="apple-touch-icon" href="assets/img/badge-192.png">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
-<link rel="stylesheet" href="assets/css/style.css?v=18">
+<link rel="stylesheet" href="assets/css/style.css?v=19">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1430">
 <link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
@@ -175,7 +175,7 @@
     <div>© <span id="yr"></span> عواد صيام - Awaad Syam • جميع الحقوق محفوظة</div>
     <a href="login.html" class="muted">دخول المنصة</a>
   </div>
-  <div class="socials" aria-label="تابعنا">
+  <div class="socials" id="socials" aria-label="تابعنا">
     <a class="soc wa" href="https://wa.me/201097388179" target="_blank" rel="noopener" aria-label="واتساب" title="واتساب: 01097388179"><i class="fa-brands fa-whatsapp"></i></a>
     <a class="soc fb" href="https://www.facebook.com/profile.php?id=100076303531675" target="_blank" rel="noopener" aria-label="فيسبوك" title="فيسبوك"><i class="fa-brands fa-facebook-f"></i></a>
     <a class="soc yt" href="https://youtube.com/@awaadsyam" target="_blank" rel="noopener" aria-label="يوتيوب" title="يوتيوب"><i class="fa-brands fa-youtube"></i></a>
@@ -183,8 +183,10 @@
 </footer>
 
 <script type="module">
-  import { getSettings } from "./assets/js/settings.js";
+  import { getSettings, socialLinks } from "./assets/js/settings.js";
   const SET = await getSettings(); const PLANS = SET.plans, CURRENCY = SET.currency, WHATSAPP = SET.whatsapp;
+  { const L = socialLinks(SET); const box = document.getElementById("socials");
+    if (box) { box.innerHTML = L.map((x) => `<a class="soc ${x.k}" href="${x.href.replace(/"/g, "%22")}" target="_blank" rel="noopener" aria-label="${x.name}" title="${x.name}"><i class="fa-brands ${x.icon}"></i></a>`).join(""); box.hidden = !L.length; } }
   import { reveal, counters, tilt, typewriter, particles, confetti, ring, magnetic } from "./assets/js/fx.js";
   const $ = (s) => document.querySelector(s);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));

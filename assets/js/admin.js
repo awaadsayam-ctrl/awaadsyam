@@ -1,7 +1,7 @@
 // لوحة السوبر أدمن: طلبات الاشتراك، الماليات، إعدادات الموقع، فريق العمل والصلاحيات
 import { db } from "./db.js";
 import { $, $$, esc, toast, modal, fmtDate, planName } from "./ui.js";
-import { getSettings, saveSettings, priceFor, money, PERMS, ROLES, PERKS } from "./settings.js";
+import { getSettings, saveSettings, priceFor, money, PERMS, ROLES, PERKS, SOCIALS } from "./settings.js";
 import { confetti } from "./fx.js";
 
 const MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"];
@@ -165,6 +165,8 @@ export async function initAdmin(ctx) {
       <div class="card"><h3><i class="fa-solid fa-sliders gold"></i> عام</h3><div class="row">
         <div class="field"><label>العملة</label><input id="sCur" value="${esc(ST.currency)}"></div>
         <div class="field"><label>رقم واتساب (دولي بدون + مثال 201XXXXXXXXX)</label><input id="sWa" class="ltr" value="${esc(ST.whatsapp || "")}"></div></div></div>
+      <div class="card"><h3><i class="fa-solid fa-share-nodes gold"></i> روابط السوشيال ميديا</h3><p class="muted" style="margin-top:-.3rem">بتظهر كأيقونات في آخر الصفحة الرئيسية. سيب الخانة فاضية لو مش عايز الأيقونة تظهر.</p>
+        <div class="row">${SOCIALS.map(([k, name, icon, ph]) => `<div class="field"><label><i class="fa-brands ${icon}"></i> ${name}</label><input class="ltr" data-soc="${k}" placeholder="${ph}" value="${esc(ST.social?.[k] || "")}"></div>`).join("")}</div></div>
       <div class="section-title"><h2>الباقات والأسعار ومميزاتها</h2><button class="btn sm light" id="addPlan"><i class="fa-solid fa-plus"></i> باقة جديدة</button></div>
       <p class="muted">الباقات مترتبة بالمستوى: أي محتوى «متاح من باقة» معيّنة بيظهر لها وللباقات الأعلى منها.</p>
       <div class="grid" id="planGrid">${Object.keys(ST.plans).sort((a, b) => a - b).map((k) => planCard(k)).join("")}</div>
@@ -207,7 +209,8 @@ export async function initAdmin(ctx) {
       const durations = Object.fromEntries($$("[data-dur]", box).map((i) => [i.dataset.dur, Number(i.value) || 0]));
       const methods = $$(".method", box).map((r) => ({ label: $("[data-m=label]", r).value.trim(), details: $("[data-m=details]", r).value.trim() })).filter((x) => x.label);
       e.target.disabled = true;
-      try { ST = await saveSettings({ currency: $("#sCur").value.trim() || "جنيه", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, grades, categories, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
+      const social = Object.fromEntries($$("[data-soc]", box).map((i) => [i.dataset.soc, i.value.trim()]));
+      try { ST = await saveSettings({ social, currency: $("#sCur").value.trim() || "جنيه", whatsapp: $("#sWa").value.replace(/\D/g, ""), plans, grades, categories, durations, payment: { instructions: $("#sInstr").value.trim(), methods },
           ai: { enabled: $("#aiOn").checked, dailyLimit: Number($("#aiLimit").value) || 40, extra: $("#aiExtra").value.trim() } });
         toast("تم حفظ الإعدادات، وظهرت على الموقع ✓"); confetti(60); renderFinance(); } catch (err) { toast(err.message, "err"); } finally { e.target.disabled = false; }
     };
